@@ -17,6 +17,40 @@ import android.widget.TextView;
 public class HomeActivity extends Activity {
     private HomeView home;
     private int prefsVersion = Prefs.version;   // settings changed while we were away: start over
+    private static HomeActivity shown;   // on screen: in front, or behind the settings drawer
+
+    /** Settings > Theme is open over the home screen: it comes alive behind the drawer. */
+    static void showBehind() {
+        if (shown != null && shown.home != null) shown.home.resumeBehind();
+    }
+
+    /** The settings' own screensaver covers the home screen: no need to draw both. */
+    static void hideBehind() {
+        if (shown != null && shown.home != null) shown.home.pause();
+    }
+
+    /** The look changed (Prefs, from version `before`): shown right away, instead of starting over on the way back. */
+    static void restyle(int before) {
+        if (shown == null || shown.home == null || before == Prefs.version) return;
+        if (shown.prefsVersion == before) shown.prefsVersion = Prefs.version;
+        shown.home.restyle();
+    }
+
+    /** A new picture of the home screen for the drawer's glass; `done` runs once it is there. */
+    static void shoot(Runnable done) {
+        if (shown != null && shown.home != null) shown.home.shoot(done);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        shown = this;
+    }
+
+    @Override protected void onStop() {
+        if (shown == this) shown = null;
+        if (home != null) home.pause();
+        super.onStop();
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -58,7 +92,7 @@ public class HomeActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        if (home != null) home.pause();
+        if (home != null && !home.staysBehind()) home.pause();
         super.onPause();
     }
 

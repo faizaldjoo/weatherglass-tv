@@ -105,6 +105,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onPause() {
         closePreview();     // before pausing the view: closing the preview resumes it (view.resume)
+        view.endLook(false);   // left without an answer (the Home button, the screensaver): the saved look stays
         view.pause();
         super.onPause();
     }
@@ -143,6 +144,7 @@ public class SettingsActivity extends Activity {
     }
 
     void showPreview() {
+        HomeActivity.hideBehind();
         preview = new DreamView(this);
         setContentView(preview);
         preview.start();
@@ -152,6 +154,7 @@ public class SettingsActivity extends Activity {
         if (preview == null) return;
         preview.stop();
         preview = null;
+        HomeActivity.showBehind();
         setContentView(view);
         view.resume();
     }
@@ -239,19 +242,27 @@ public class SettingsActivity extends Activity {
             setContentDescription("Weatherglass TV");
             // TalkBack: one item per row, id = row + 1.
             spoken = new Spoken(this, new Spoken.Source() {
-                @Override public void items(List<Integer> out) { for (int i = 1; i <= rowCount(); i++) out.add(i); }
-                @Override public String text(int id) { return id >= 1 && id <= rowCount() ? rowText(id - 1) : ""; }
+                @Override public void items(List<Integer> out) { for (int i = 1; i <= (asking ? 2 : rowCount()); i++) out.add(i); }
+                @Override public String text(int id) { return asking ? id == 1 || id == 2 ? askButton(id - 1) : "" : id >= 1 && id <= rowCount() ? rowText(id - 1) : ""; }
                 @Override public boolean bounds(int id, Rect out) {
-                    if (id < 1 || id > rowCount()) return false;
+                    if (id < 1 || id > (asking ? 2 : rowCount())) return false;
+                    if (asking) {
+                        askBox(id - 1).round(out);
+                        return true;
+                    }
                     rowBox(id - 1).round(out);
                     return true;
                 }
-                @Override public int focused() { return focus + 1; }
+                @Override public int focused() { return (asking ? askFocus : focus) + 1; }
                 @Override public void focus(int id) {
-                    focus = id - 1;
+                    if (asking) askFocus = id - 1;
+                    else focus = id - 1;
                     invalidate();
                 }
-                @Override public void click(int id) { activate(); }
+                @Override public void click(int id) {
+                    if (asking) answer();
+                    else activate();
+                }
             });
         }
 
@@ -444,6 +455,7 @@ public class SettingsActivity extends Activity {
         /** Opened again while it is up (the gear once more): back to the first level, in place. */
         void reopen() {
             closing = false;
+            endLook(false);
             open.target = 1;
             screen = MAIN;
             focus = 0;
@@ -457,6 +469,7 @@ public class SettingsActivity extends Activity {
         void pause() {
             running = false;
             handler.removeCallbacks(poll);
+            handler.removeCallbacks(newGlass);
             Choreographer.getInstance().removeFrameCallback(this);
         }
 
@@ -471,6 +484,7 @@ public class SettingsActivity extends Activity {
             if (!running) return;
             boolean moving = busy() || !open.settled();
             for (Spring s : pop) moving |= !s.settled();
+            moving |= !askOpen.settled();
             if (moving) invalidate();   // otherwise still: the poll redraws every 2 s
             if (closing && open.value < 0.02f) {
                 activity.finish();
@@ -631,6 +645,7 @@ public class SettingsActivity extends Activity {
             }
             drawFooter(c);
             c.restore();
+            drawAsk(c, dt);
         }
 
         /** The title: "Settings" on the first level; inside a section, its name after a round back arrow. */
@@ -1148,6 +1163,7 @@ public class SettingsActivity extends Activity {
         boolean onKey(KeyEvent e) {
             boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
             if (closing) return true;
+            if (asking) return askKey(e, down);
             switch (e.getKeyCode()) {
                 case KeyEvent.KEYCODE_DPAD_UP:
                     if (down && focus > 0) { focus--; click.move(); }
@@ -1231,11 +1247,143 @@ public class SettingsActivity extends Activity {
             return false;
         }
 
+        // MARK: - Theme: tried on live, then applied or discarded
+
+        private boolean asking;
+        private int askFocus;   // 0 Apply, 1 Discard
+        private final Spring askOpen = new Spring(0.26f, 1f, 0);
+        private static final float AX = 610, AR = 1310, AT = 372, AB = 690, ABW = 306, ABH = 76;
+        private final RectF askRect = new RectF();
+
+        private static String askTitle() { return Ui.tr("Aplicar este visual?", "Apply this look?"); }
+        private static String askText() { return Ui.tr("O que você vê agora ainda não foi salvo.", "What you see now isn't saved yet."); }
+        private static String askButton(int i) { return i == 0 ? Ui.tr("Aplicar", "Apply") : Ui.tr("Descartar", "Discard"); }
+
+        private RectF askBox(int i) {
+            float left = (i == 0 ? AX + 36 : AR - 36 - ABW) * k, bottom = (AB - 74) * k;
+            askRect.set(left, bottom - ABH * k, left + ABW * k, bottom);
+            return askRect;
+        }
+
+        /** The home screen behind shows a change right away; the drawer's glass follows once the new scene has faded in. */
+        private void showLook(int before) {
+            HomeActivity.restyle(before);
+            handler.removeCallbacks(newGlass);
+            handler.postDelayed(newGlass, 900);
+            handler.postDelayed(newGlass, 2800);
+        }
+
+        private final Runnable newGlass = new Runnable() {
+            @Override public void run() {
+                if (running && !closing) HomeActivity.shoot(SettingsView.this::invalidate);
+            }
+        };
+
+        /** The end of the trial: keeps the look, or puts the saved one back. */
+        void endLook(boolean keep) {
+            boolean changed = Prefs.trialChanged();
+            int before = Prefs.version;
+            Prefs.endTrial(keep);
+            asking = false;
+            askOpen.target = 0;
+            if (changed && !keep) showLook(before);
+            else HomeActivity.restyle(before);
+        }
+
+        private boolean askKey(KeyEvent e, boolean down) {
+            switch (e.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: {
+                    int to = e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT ? 0 : e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : askFocus;
+                    if (down && to != askFocus) {
+                        askFocus = to;
+                        click.move();
+                        spoken.focusMoved();
+                    }
+                    break;
+                }
+                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    if (down) {
+                        if (e.getRepeatCount() == 0) okDown = true;
+                    } else {
+                        if (okDown && !e.isCanceled() && spoken.keyClick()) {
+                            click.open();
+                            answer();
+                        }
+                        okDown = false;
+                    }
+                    break;
+                case KeyEvent.KEYCODE_BACK:   // back to choosing
+                    if (down) {
+                        if (e.getRepeatCount() == 0) backDown = true;
+                    } else {
+                        if (backDown && !e.isCanceled()) {
+                            click.move();
+                            asking = false;
+                            askOpen.target = 0;
+                            spoken.focusMoved();
+                        }
+                        backDown = false;
+                    }
+                    break;
+                default:
+                    return false;
+            }
+            invalidate();
+            return true;
+        }
+
+        private void answer() {
+            endLook(askFocus == 0);
+            back();   // nothing left to ask: up to the sections
+            invalidate();
+            spoken.focusMoved();
+        }
+
+        private void drawAsk(Canvas c, float dt) {
+            askOpen.step(dt);
+            float o = Ui.clamp(askOpen.value);
+            if (o < 0.01f) return;
+            fill.setColor(Ui.alpha(0xFF000000, 0.35f * o));
+            c.drawRect(0, 0, w, h, fill);
+            int saved = o < 0.99f ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * o)) : c.save();
+            float scale = 0.96f + 0.04f * o, radius = 40 * k;
+            c.scale(scale, scale, w / 2f, (AT + AB) / 2 * k);
+            tmp.set(AX * k, AT * k, AR * k, AB * k);
+            fill.setColor(0xF7242428);
+            c.drawRoundRect(tmp, radius, radius, fill);
+            c.drawRoundRect(tmp, radius, radius, border);
+            c.drawText(askTitle(), (AX + 36) * k, (AT + 74) * k, heading);
+            c.drawText(askText(), (AX + 36) * k, (AT + 118) * k, rowSub);
+            for (int i = 0; i < 2; i++) {
+                boolean on = i == askFocus;
+                RectF b = askBox(i);
+                fill.setColor(on ? 0xFFF5F5F7 : 0x1FFFFFFF);
+                c.drawRoundRect(b, ABH * k / 2, ABH * k / 2, fill);
+                rowLabel.setColor(on ? INK : 0xF2FFFFFF);
+                rowLabel.setTextAlign(Paint.Align.CENTER);
+                c.drawText(askButton(i), b.centerX(), b.centerY() + Ui.halfCap(rowLabel), rowLabel);
+                rowLabel.setTextAlign(Paint.Align.LEFT);
+            }
+            c.drawText(Ui.tr("Voltar  continuar escolhendo", "Back  keep choosing"), (AX + 36) * k, (AB - 28) * k, small);
+            c.restoreToCount(saved);
+        }
+
         /** Up one level; from the first level, the drawer closes. */
         private void back() {
             if (screen == MAIN) {
                 close();
                 return;
+            }
+            if (screen == HOME_SETTINGS && section == S_WALLPAPER) {
+                if (Prefs.trialChanged()) {
+                    asking = true;
+                    askFocus = 0;
+                    askOpen.target = 1;
+                    announceForAccessibility(askTitle() + " " + askText());
+                    return;
+                }
+                endLook(false);
             }
             if (screen == PICKER && pickFor == PICK_CITY) {
                 screen = HOME_SETTINGS;
@@ -1406,7 +1554,7 @@ public class SettingsActivity extends Activity {
             }
             int[] rows = sectionRows();
             if (focus >= rows.length) return;
-            int row = rows[focus];
+            int row = rows[focus], before = Prefs.version;
             switch (row) {
                 case 0: {
                     int at = java.util.Arrays.asList(LANGUAGES).indexOf(Prefs.language());
@@ -1472,6 +1620,10 @@ public class SettingsActivity extends Activity {
                     if (!Prefs.quotes()) return;
                     Prefs.setCoin(row - COIN_ROWS, !Prefs.coin(row - COIN_ROWS));
                     break;
+            }
+            if (section == S_WALLPAPER) {
+                showLook(before);
+                return;   // the forecast and the prices stay as they are
             }
             HomeData.get(getContext()).settingsChanged();
         }
@@ -1837,6 +1989,10 @@ public class SettingsActivity extends Activity {
                 section = focus;
                 screen = HOME_SETTINGS;
                 focus = 0;
+                if (section == S_WALLPAPER) {
+                    Prefs.startTrial();
+                    HomeActivity.showBehind();
+                }
             } else if (focus == S_SHELF) {
                 openShelfEditor();
             } else if (focus == S_REMOTE) {

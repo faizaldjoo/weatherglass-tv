@@ -113,6 +113,11 @@ final class Indonesian {
             case "Based on Free My TV by simbasjungles · MIT License": return "Berdasarkan Free My TV oleh simbasjungles · Lisensi MIT";
             case "COMPARISON": return "PERBANDINGAN";
             case "Cancel": return "Batal";
+            case "Apply this look?": return "Terapkan tampilan ini?";
+            case "What you see now isn't saved yet.": return "Tampilan yang Anda lihat sekarang belum disimpan.";
+            case "Apply": return "Terapkan";
+            case "Discard": return "Buang perubahan";
+            case "Back  keep choosing": return "Kembali  lanjut memilih";
             case "Choose": return "Pilih";
             case "City": return "Kota";
             case "Clear": return "Cerah";

@@ -521,8 +521,67 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     // MARK: - Lifecycle (called by HomeActivity)
 
+    private boolean behind;   // the settings drawer is opening over us: keep drawing, the wallpaper stays alive behind it
+
+    /** Leaving the front: true if it's only for the settings drawer. */
+    boolean staysBehind() {
+        if (!behind) return false;
+        behind = false;
+        cancelReorder(true);
+        handler.removeCallbacks(holdStart);
+        okHeld = holdArmed = false;
+        return true;
+    }
+
+    /** Alive behind the settings drawer, without the hello. */
+    void resumeBehind() {
+        boolean was = running;
+        resume();
+        if (!was) waveAt = -1;
+    }
+
+    /** Another look from Settings > Theme, while the drawer is still open: everything that depends on it, in place. */
+    void restyle() {
+        if (!running || w == 0) return;
+        if (!inkOn()) inkSky.release();   // the scene's images: Movie and Lite don't need them
+        clockMinute = -1;
+        updateClock();
+        layoutShelf();
+        layoutStatus();
+        layoutDrawer();
+        layoutLight();
+        hero = null;
+        heroFrom = null;
+        recs.refreshIfStale();
+        updatePalette();
+        updatePicks();
+        showLook();
+        frostStale = true;
+        statusDirty = heroDirty = drawerDirty = tilesDirty = motionDirty = true;
+        checkNight(true);
+        invalidateAll();
+        wake();
+    }
+
+    /** The background follows the Wallpaper setting (the sky, or the pick's photo again). */
+    private void showLook() {
+        if (skyOn() || liteOn()) {
+            if (bgTo != null) showBackdrop(null);
+            skyNight = skyIsNight() ? 1 : 0;   // a Sky preview picked in Settings shows straight away
+            neutralGlass();
+        } else if (!picksOn()) {
+            Recs.Pick pick = currentPick();
+            Backdrop b = pick == null ? null : recs.backdrop(pick);
+            if (b != null) showBackdrop(b);
+        }
+    }
+
     void resume() {
-        if (running) return;
+        behind = false;
+        if (running) {   // it stayed alive behind the settings
+            if (sheetOpen) closeSheet();
+            return;
+        }
         running = true;
         checkNight(false);
         resumedAt = SystemClock.uptimeMillis();
@@ -541,16 +600,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         reload();
         updatePalette();
         updatePicks();
-        // Back from Home Settings: the background follows the Wallpaper setting (the sky, or the pick's photo again).
-        if (skyOn() || liteOn()) {
-            if (bgTo != null) showBackdrop(null);
-            skyNight = skyIsNight() ? 1 : 0;   // a Sky preview picked in Settings shows straight away
-            neutralGlass();
-        } else if (!picksOn()) {
-            Recs.Pick pick = currentPick();
-            Backdrop b = pick == null ? null : recs.backdrop(pick);
-            if (b != null) showBackdrop(b);
-        }
+        showLook();
         checkNight(false);
         refreshCameraStill();
         if (sheetOpen) closeSheet();
@@ -2716,9 +2766,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      */
     private void openSettings(HomeApps.Item it, RectF r) {
         int x = Math.round(r.left), y = Math.round(r.top), rw = Math.round(r.width()), rh = Math.round(r.height());
-        Runnable go = () -> {
-            if (!HomeApps.open(activity, it, this, x, y, rw, rh)) showToast(Ui.tr("Não deu para abrir ", "Couldn't open ") + it.label + ".");
-        };
+        shoot(() -> {
+            behind = HomeApps.open(activity, it, this, x, y, rw, rh);
+            if (!behind) showToast(Ui.tr("Não deu para abrir ", "Couldn't open ") + it.label + ".");
+        });
+    }
+
+    /** The settings drawer's glass: a picture of this screen, blurred. `done` runs in any case. */
+    void shoot(Runnable done) {
         boolean dark = night >= 0.5f;
         try {
             View root = activity.getWindow().getDecorView();
@@ -2727,7 +2782,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             android.view.PixelCopy.request(activity.getWindow(), shot, result -> {
                 if (result != android.view.PixelCopy.SUCCESS) {
                     shot.recycle();
-                    go.run();
+                    done.run();
                     return;
                 }
                 new Thread(() -> {
@@ -2737,12 +2792,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                         AppLog.w("settings glass: " + e);
                     }
                     shot.recycle();
-                    handler.post(go);
+                    handler.post(done);
                 }, "settings-glass").start();
             }, handler);
         } catch (Exception e) {
             AppLog.w("settings glass: " + e);
-            go.run();
+            done.run();
         }
     }
 

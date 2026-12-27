@@ -60,13 +60,73 @@ final class Prefs {
     }
 
     private static void put(String key, String value) {
+        if (tried(key, value)) return;
         sp().edit().putString(key, value).apply();
         version++;
     }
 
     private static void put(String key, boolean value) {
+        if (tried(key, String.valueOf(value))) return;
         sp().edit().putBoolean(key, value).apply();
         version++;
+    }
+
+    // MARK: - Trying a look on
+
+    /**
+     * What Settings > Theme changes while the person is still choosing: kept here, shown at once by the home screen
+     * (same process), and saved only on Apply. Never written before that, so leaving any other way keeps the old look.
+     */
+    private static volatile java.util.Map<String, String> trial;
+    private static String trialFrom = "";
+    private static final java.util.Set<String> LOOK = new java.util.HashSet<>(java.util.Arrays.asList(
+            "wallpaper", "scene", "wallpaperMotion", "skyWeather", "skyTime", "theme", "clockStyle", "text_size", "glass"));
+
+    private static boolean tried(String key, String value) {
+        java.util.Map<String, String> t = trial;
+        if (t == null || !LOOK.contains(key)) return false;
+        t.put(key, value);
+        version++;
+        return true;
+    }
+
+    /** One of the LOOK settings, as text: the one being tried on, else the saved one. */
+    private static String look(String key, String first) {
+        java.util.Map<String, String> t = trial;
+        String v = t == null ? null : t.get(key);
+        if (v != null) return v;
+        if (key.equals("wallpaperMotion")) return String.valueOf(sp().getBoolean(key, Boolean.parseBoolean(first)));
+        return sp().getString(key, first);
+    }
+
+    private static String wholeLook() {
+        return wallpaper() + "|" + wallpaperMotion() + "|" + skyWeather() + "|" + skyTime() + "|" + theme() + "|" + flipClock() + "|"
+                + textSize() + "|" + glass();
+    }
+
+    static void startTrial() {
+        if (trial != null) return;
+        trialFrom = wholeLook();
+        trial = new java.util.concurrent.ConcurrentHashMap<>();
+    }
+
+    /** The look being tried on is not the saved one. */
+    static boolean trialChanged() { return trial != null && !wholeLook().equals(trialFrom); }
+
+    /** Saves the look being tried on, or drops it. */
+    static void endTrial(boolean keep) {
+        java.util.Map<String, String> t = trial;
+        if (t == null) return;
+        if (keep) {
+            SharedPreferences.Editor e = sp().edit();
+            for (java.util.Map.Entry<String, String> v : t.entrySet()) {
+                if (v.getKey().equals("wallpaperMotion")) e.putBoolean(v.getKey(), v.getValue().equals("true"));
+                else e.putString(v.getKey(), v.getValue());
+            }
+            e.apply();
+        }
+        trial = null;
+        if (!keep && !t.isEmpty()) version++;
     }
 
     // MARK: - Language and units
@@ -90,7 +150,7 @@ final class Prefs {
 
     /** "auto" (dark from sunset to sunrise), "light" or "dark". */
     static String theme() {
-        String v = sp().getString("theme", "auto");
+        String v = look("theme", "auto");
         return v.equals("light") || v.equals("dark") ? v : "auto";
     }
 
@@ -98,7 +158,7 @@ final class Prefs {
 
     /** The size of the clock, date, weather and prices on the clock layout: "small", "medium" or "large". */
     static String textSize() {
-        String v = sp().getString("text_size", "medium");
+        String v = look("text_size", "medium");
         return v.equals("small") || v.equals("large") ? v : "medium";
     }
 
@@ -106,13 +166,13 @@ final class Prefs {
 
     /** The glass of the clock cards and the shelf: "frosted" (the settings drawer's) or "clear" (transparent). */
     static String glass() {
-        return sp().getString("glass", "frosted").equals("clear") ? "clear" : "frosted";
+        return look("glass", "frosted").equals("clear") ? "clear" : "frosted";
     }
 
     static void setGlass(String v) { put("glass", v); }
 
     /** The live wallpaper's clock: "flip" (split-flap cards on a glass panel) or "glass" (the glass cards). */
-    static boolean flipClock() { return !sp().getString("clockStyle", "flip").equals("glass"); }
+    static boolean flipClock() { return !look("clockStyle", "flip").equals("glass"); }
     static void setFlipClock(boolean on) { put("clockStyle", on ? "flip" : "glass"); }
 
     /** textSize() as a scale of the original (large) layout. */
@@ -163,7 +223,7 @@ final class Prefs {
     static final String[] THEMES = {"live", "photos", "lite"};
 
     static String wallpaper() {
-        String v = sp().getString("wallpaper", Config.WEATHER_SKY ? "ink" : "photos");
+        String v = look("wallpaper", Config.WEATHER_SKY ? "ink" : "photos");
         // "lite": the theme for TVs with little memory (an aurora drawn once, text, the shelf; no sky, no films)
         return v.equals("photos") || v.equals("terraces") || v.equals("forest") || v.equals("voyage") && voyage() ? v : v.equals("lite") ? "lite" : "ink";   // the weather sky became the ink mountains
     }
@@ -207,11 +267,15 @@ final class Prefs {
 
     /** The theme, with the live scenes as one: "live", "photos" or "lite". */
     static String wallpaperTheme() { return liveScene() ? "live" : wallpaper(); }
-    static void setWallpaperTheme(String v) { put("wallpaper", v.equals("live") ? scene() : v); }
+    static void setWallpaperTheme(String v) {
+        String scene = scene();
+        put("scene", scene);   // for the way back from another theme
+        put("wallpaper", v.equals("live") ? scene : v);
+    }
 
     /** The live wallpaper's scenery; remembered while another theme is on. */
     static String scene() {
-        String v = liveScene() ? wallpaper() : sp().getString("scene", "ink");
+        String v = liveScene() ? wallpaper() : look("scene", "ink");
         return v.equals("terraces") || v.equals("forest") || v.equals("voyage") && voyage() ? v : "ink";
     }
     static void setScene(String v) {
@@ -220,7 +284,7 @@ final class Prefs {
     }
 
     /** The weather sky moves (clouds, rain, stars); off keeps it still for slower TVs. */
-    static boolean wallpaperMotion() { return sp().getBoolean("wallpaperMotion", Config.WEATHER_MOTION); }
+    static boolean wallpaperMotion() { return look("wallpaperMotion", String.valueOf(Config.WEATHER_MOTION)).equals("true"); }
     static void setWallpaperMotion(boolean on) { put("wallpaperMotion", on); }
 
     /**
@@ -234,7 +298,7 @@ final class Prefs {
     private static final float[] SKY_TIME_HOURS = {-1, 5.75f, 7.5f, 12, 15.3f, 16.9f, 17.7f, 18.4f, 21.5f};
 
     static String skyWeather() {
-        String v = sp().getString("skyWeather", "live");
+        String v = look("skyWeather", "live");
         return java.util.Arrays.asList(SKY_WEATHERS).contains(v) ? v : "live";
     }
     static void setSkyWeather(String v) { put("skyWeather", v); }
@@ -246,7 +310,7 @@ final class Prefs {
     }
 
     static String skyTime() {
-        String v = sp().getString("skyTime", "live");
+        String v = look("skyTime", "live");
         if (v.equals("day")) return "afternoon";   // the first version had only Day and Night
         return java.util.Arrays.asList(SKY_TIMES).contains(v) ? v : "live";
     }
