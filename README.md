@@ -19,10 +19,9 @@ Modified by xACTDx · English and Bahasa Indonesia
 
 **Turn the TV on and it says hello.** "Good Evening, Faizal", with a wave, over a sky that is doing what the sky outside is doing. The time is big, the weather is right there, and the next prayer is a glance away. Your apps wait on a glass shelf at the bottom. That's the whole screen.
 
-### Four themes
+### Three themes
 
-- **Live wallpaper.** Ink mountains under a painted sky that follows the real weather and the real hour in your city: sunrise, noon, golden hour, a rain shower, a starry night. The clouds take the sky's warm colour when the sun is low. The clock, weather and date sit on glass cards that catch the light from the side the sun or the moon is on, frosted or transparent as you like, and a Sky preview lets you see any weather at any hour.
-- **Rice terraces.** The same live sky over green rice terraces: five depths that glide as you move, clouds that drift, mist between the hills, rain on the glass, and village windows that light up at night.
+- **Live wallpaper.** Pick the scenery, ink mountains or rice terraces (*Theme → Scenery*), under a painted sky that follows the real weather and the real hour in your city: sunrise, noon, golden hour, a rain shower, a starry night. The clouds take the sky's warm colour when the sun is low. The clock, weather and date sit on glass cards that catch the light from the side the sun or the moon is on, frosted or transparent as you like, and a Sky preview lets you see any weather at any hour. The rice terraces have five depths that glide as you move, mist between the hills, and village windows that light up at night.
 - **Movie.** With a free [TMDB key](#the-tmdb-key), the home screen becomes a film billboard. Popular, Now Playing, Upcoming and Top Rated sit in one glass pill; the selected film's artwork fills the screen and breathes slowly; its card waits on a deck at the left, with the app it streams on among yours. Popular and Now Playing mix in what's popular and new on Netflix where you live. ← → deal the next card, and left alone the deck deals one by itself every 15 seconds. OK opens the film in its app, or plays the trailer on YouTube when it isn't streaming yet. A story TMDB doesn't have in your language is translated; in Indonesian the titles stay in English, as the films are known. The screensaver shows the same films, labeled by category.
 - **Lite.** For TVs with little memory (the 1 GB sets). An aurora drawn once, the clock as text, the shelf as flat glass, and a screensaver that is the clock on the dimmed aurora, redrawn once a minute. Nothing is loaded for a sky or films, nothing moves on its own, and the home screen sits at 0% CPU.
 
@@ -175,7 +174,7 @@ The first values come from `config.properties`, created by the first build (Goog
 | `disable_assistant` | Also turn off Google Assistant | `false` |
 | `rates` | Exchange rates on the home screen: up to four currencies priced in yours, e.g. `USD,AUD,SGD,JPY`; empty for crypto. Also *Widgets → Currencies* on the TV | `USD,AUD,SGD,JPY` |
 | `prayer_times` | The next prayer on the home screen and in the drawer, from your coordinates. Also *Widgets → Prayer times* on the TV | `true` |
-| `weather_wallpaper` | The theme the TV starts with: `true` the live wallpaper (the ink mountains), `false` Movie; Rice terraces and Lite are picked on the TV (*Settings → Theme*) | `true` |
+| `weather_wallpaper` | The theme the TV starts with: `true` the live wallpaper (the ink mountains), `false` Movie; the rice terraces and Lite are picked on the TV (*Settings → Theme*) | `true` |
 | `weather_motion` | The sky's clouds and rain move, and the film's artwork breathes. Also *Theme → Motion* | `true` |
 | `cctv_url` | A CCTV camera's RTSP address (`rtsp://user:password@ip:port/path`): a live tile at the end of the shelf. Also *Widgets → Camera address* on the TV | empty: no camera |
 | `cctv_name` | The camera's name, read by TalkBack | `CCTV` |

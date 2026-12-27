@@ -135,6 +135,7 @@ final class InkSky {
     private Art art, fading;
     private final Terraces terraces = new Terraces();
     private boolean scene;      // the last frame drew the rice terraces
+    boolean whole;              // draw the terraces complete, without their fade in
     Runnable onArt;             // the terraces' images have loaded (called on their thread): draw again
     private long fadeAt;
     private final Object lock = new Object();
@@ -433,9 +434,9 @@ final class InkSky {
         drawSky(c, kind, hour, t, -parallax * 14 * k, 0.52f);
         if (terraces.load(Prefs.assets(), k, onArt)) {
             terraces.tint(shaderKey, look.sky0, look.sky1, look.far, look.near, look.mist);
-            terraces.drawClouds(c, kind, look.clouds, t, parallax, w, k, motion);
+            terraces.drawClouds(c, kind, look.clouds, t, parallax, w, k, motion && !whole);
             if (kind == STORM) helper.drawLightning(c, t, -parallax * 24 * k);
-            terraces.drawLand(c, t, parallax, k, look.night, look.mist, look.sky1, helper.mist(), motion);
+            terraces.drawLand(c, t, parallax, k, look.night, look.mist, look.sky1, helper.mist(), motion && !whole);
         }
         drawWet(c, kind, drizzle, t, parallax, night);
     }

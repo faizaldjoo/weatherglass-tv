@@ -330,6 +330,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean frostStale;    // force a new frost on the next draw
     private boolean skyVeilOff;    // drawing the frost: the sky without the drawer's veil (the glass adds it live)
     private String frostFor = "";
+    private boolean frostTerraces;   // the scenery it was made from
     private boolean frostFailed;
     // What the layout was made for (compared by reference: these strings are only replaced when they change)
     private float cK = -1;
@@ -3450,7 +3451,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean frost(String glass) {
         if (frostFailed || !skyOn() || w == 0) return false;   // photo backgrounds live on the GPU: no frost from them   // photo backgrounds live on the GPU: no frost from them
         long up = SystemClock.uptimeMillis();
-        if (glass.equals(frostFor) && frostAt >= 0 && up - frostAt < 30_000 && frostImage != null && !frostStale) return true;
+        if (glass.equals(frostFor) && frostTerraces == Prefs.terraces() && frostAt >= 0 && up - frostAt < 30_000 && frostImage != null && !frostStale) return true;
         frostStale = false;
         try {
             // Lighter than the settings drawer, so the raindrops still show as soft blobs: the sky at a quarter size
@@ -3465,7 +3466,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             frostCanvas.save();
             frostCanvas.scale(frostSmall.getWidth() / (float) w, frostSmall.getHeight() / (float) h);
             skyVeilOff = true;
+            inkSky.whole = true;   // not halfway through the terraces' fade in
             drawLightSky(frostCanvas);
+            inkSky.whole = false;
             skyVeilOff = false;
             frostCanvas.restore();
             int[] px = Backdrop.reduce(frostSmall, fw, fh, 2, 2);
@@ -3475,6 +3478,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             if (frostAt < 0) AppLog.w("frost: " + glass + " " + fw + "x" + fh);
             frostAt = up;
             frostFor = glass;
+            frostTerraces = Prefs.terraces();
             return true;
         } catch (RuntimeException e) {
             AppLog.w("frost: " + e);

@@ -155,9 +155,9 @@ final class Prefs {
     /**
      * The home screen's background: "ink" (ink mountains, following the time of day and the weather), "terraces"
      * (rice terraces, the same way) or "photos" (the
-     * picks' photos, as before). The default comes from config.properties (weather_wallpaper).
+     * picks' photos, as before). In Settings the first two are one theme, Live wallpaper, with a Scenery row. The default comes from config.properties (weather_wallpaper).
      */
-    static final String[] WALLPAPERS = {"ink", "terraces", "photos", "lite"};
+    static final String[] THEMES = {"live", "photos", "lite"};
 
     static String wallpaper() {
         String v = sp().getString("wallpaper", Config.WEATHER_SKY ? "ink" : "photos");
@@ -175,7 +175,20 @@ final class Prefs {
 
     /** The Lite theme is on: nothing that costs memory (no sky, no films, no frost) is made. */
     static boolean lite() { return wallpaper().equals("lite"); }
-    static void setWallpaper(String v) { put("wallpaper", v); }
+
+    /** The theme, with the live scenes as one: "live", "photos" or "lite". */
+    static String wallpaperTheme() { return liveScene() ? "live" : wallpaper(); }
+    static void setWallpaperTheme(String v) { put("wallpaper", v.equals("live") ? scene() : v); }
+
+    /** The live wallpaper's scenery; remembered while another theme is on. */
+    static String scene() {
+        String v = liveScene() ? wallpaper() : sp().getString("scene", "ink");
+        return v.equals("terraces") ? v : "ink";
+    }
+    static void setScene(String v) {
+        put("scene", v);
+        put("wallpaper", v);
+    }
 
     /** The weather sky moves (clouds, rain, stars); off keeps it still for slower TVs. */
     static boolean wallpaperMotion() { return sp().getBoolean("wallpaperMotion", Config.WEATHER_MOTION); }
