@@ -617,7 +617,7 @@ final class Dashboard {
         return out.toString();
     }
 
-    /** The page's texts, by their English (Indonesian, Spanish, German and Russian come from the language files). */
+    /** The page's texts, by their English (the Indonesian comes from Indonesian.java). */
     private static String text(String english) {
         switch (english) {
             case "lang": return Ui.language;

@@ -30,7 +30,7 @@ Modified by xACTDx · English and Bahasa Indonesia
 - **A CCTV camera on the shelf.** Give it the camera's RTSP address and it gets its own tile with a still that refreshes every 5 minutes; OK opens it live over the home screen, OK again goes full screen in VLC. It speaks RTSP itself (Digest or Basic login, H.264 or H.265), so cameras Android's player can't log in to still work. See [Connecting a CCTV camera](#connecting-a-cctv-camera).
 - **Prayer times and exchange rates.** The next prayer on the home screen and today's five in the drawer, with the Indonesian names; up to four currencies priced in yours.
 - **A greeting with your name,** on the home screen and the screensaver, each TV its own.
-- **English and Bahasa Indonesia,** or whatever the TV speaks (Portuguese, Spanish, German and Russian come from Free My TV).
+- **English and Bahasa Indonesia,** following the TV's language or the one you pick.
 
 ### In your hand
 

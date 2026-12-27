@@ -3,7 +3,7 @@ package io.freemytv;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Bahasa Indonesia for text drawn directly by the custom UI. Keys are the English copy (as in German.java). */
+/** Bahasa Indonesia for text drawn directly by the custom UI. Keys are the English copy. */
 final class Indonesian {
     private Indonesian() {}
 

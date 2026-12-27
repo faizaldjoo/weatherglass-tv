@@ -2082,10 +2082,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             textWeather = wx;
             weatherTitle = Prefs.city().isEmpty() ? Ui.tr("Clima", "Weather") : Prefs.city();
             nowTemp = HomeData.degrees(wx.temp);
-            highLow = Ui.ru ? "Макс. " + HomeData.degrees(wx.max) + "   Мин. " + HomeData.degrees(wx.min)
-                    : Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "   Min " + HomeData.degrees(wx.min)
+            highLow = Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "   Min " + HomeData.degrees(wx.min)
                     : Ui.en ? "H:" + HomeData.degrees(wx.max) + "   L:" + HomeData.degrees(wx.min)
-                    : Ui.de ? "H:" + HomeData.degrees(wx.max) + "   T:" + HomeData.degrees(wx.min)
                     : "Máx. " + HomeData.degrees(wx.max) + "   Mín. " + HomeData.degrees(wx.min);
             for (int i = 0; i < wx.hours.size() && i < 6; i++) {
                 hourText[i] = HomeData.hour(wx.hours.get(i));
@@ -2099,7 +2097,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             textPricesAt = data.pricesAt;
             textMinute = minute;
             String stale = HomeData.staleness(data.pricesAt, HomeData.pricesEvery());
-            staleText = !stale.isEmpty() ? Ui.tr("de ", "", "de ") + stale
+            staleText = !stale.isEmpty() ? Ui.tr("de ", "") + stale
                     : HomeData.RATES ? Ui.tr("desde ontem", "vs. previous day") : Ui.tr("variação em 24 h", "24h change");
             for (int i = 0; i < HomeData.COINS.length; i++) {
                 priceText[i] = HomeData.brl(data.prices[i]);
@@ -2960,8 +2958,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             case Z_CARDS: return i < cards.size() ? pickText(cards.get(i)) : "";
             case Z_SHELF:
                 if (reordering && i == shelfIndex) {
-                    return Ui.tr("Movendo ", "Moving ", "Moviendo ") + label(shelf, i)
-                            + Ui.tr(", posição ", ", position ", ", posición ") + (i + 1) + Ui.tr(" de ", " of ") + shelf.size();
+                    return Ui.tr("Movendo ", "Moving ") + label(shelf, i)
+                            + Ui.tr(", posição ", ", position ") + (i + 1) + Ui.tr(" de ", " of ") + shelf.size();
                 }
                 return label(shelf, i);
             case Z_DRAWER: return label(drawerItems, i);
@@ -3136,7 +3134,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private String quotesText() {
         StringBuilder s = new StringBuilder(Ui.tr("Cotações", "Crypto"));
         String stale = HomeData.staleness(data.pricesAt, HomeData.pricesEvery());
-        s.append(", ").append(stale.isEmpty() ? Ui.tr("variação em 24 h", "24h change") : Ui.tr("de ", "", "de ") + stale).append('.');
+        s.append(", ").append(stale.isEmpty() ? Ui.tr("variação em 24 h", "24h change") : Ui.tr("de ", "") + stale).append('.');
         for (int i : HomeData.active()) {
             s.append(' ').append(HomeData.coinName(i)).append(' ').append(HomeData.brl(data.prices[i]));
             if (!Double.isNaN(data.changes[i])) s.append(", ").append(HomeData.change(data.changes[i]));
@@ -3356,8 +3354,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             cTempText = HomeData.degrees(wx.temp);
             cCondText = HomeData.condition(wx.code, wx.isDay);
             cHlText = (city.isEmpty() ? "" : city + "     ")
-                    + (Ui.indo ? "Maks " : Ui.de ? "H " : Ui.en ? "H " : "Máx. ") + HomeData.degrees(wx.max) + "  "
-                    + (Ui.indo ? "Min " : Ui.de ? "T " : Ui.en ? "L " : "Mín. ") + HomeData.degrees(wx.min);
+                    + (Ui.indo ? "Maks " : Ui.en ? "H " : "Máx. ") + HomeData.degrees(wx.max) + "  "
+                    + (Ui.indo ? "Min " : Ui.en ? "L " : "Mín. ") + HomeData.degrees(wx.min);
             cSymbol = Symbols.weather(wx.code, wx.isDay);
             cSymSize = iconH;
             float pin = city.isEmpty() ? 0 : 23 * u + 10 * u;
@@ -3737,10 +3735,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             weatherLinePrefs = Prefs.version;
             weatherLineLanguage = Ui.language;
             weatherLine = HomeData.degrees(wx.temp) + "  " + HomeData.condition(wx.code, wx.isDay) + "   "
-                    + (Ui.ru ? "Макс. " + HomeData.degrees(wx.max) + "  Мин. " + HomeData.degrees(wx.min)
-                    : Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "  Min " + HomeData.degrees(wx.min)
+                    + (Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "  Min " + HomeData.degrees(wx.min)
                     : Ui.en ? "H:" + HomeData.degrees(wx.max) + "  L:" + HomeData.degrees(wx.min)
-                    : Ui.de ? "H:" + HomeData.degrees(wx.max) + "  T:" + HomeData.degrees(wx.min)
                     : "Máx. " + HomeData.degrees(wx.max) + "  Mín. " + HomeData.degrees(wx.min));
         }
         float size = 40 * k, base = L_WEATHER_BASE * k;

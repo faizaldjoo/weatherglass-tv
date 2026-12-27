@@ -27,7 +27,6 @@ final class Ui {
 
     /** Android 9 to 11: older TVs and boxes, whose GPUs need the cheaper drawing paths (Shadows, rounded images). */
     static final boolean LEGACY = Build.VERSION.SDK_INT < 31;
-    static final Locale RU = new Locale("ru", "RU");
     static final Locale PT = new Locale("pt", "BR");
     static final Locale ID = new Locale("in", "ID");
     /**
@@ -35,8 +34,7 @@ final class Ui {
      * (numbers, dates and anything not translated follow the English), with `indo` choosing the Indonesian text.
      */
     static volatile String language = language();
-    static volatile boolean indo = "id".equals(language), en = "en".equals(language) || indo, es = "es".equals(language), de = "de".equals(language),
-            ru = "ru".equals(language);
+    static volatile boolean indo = "id".equals(language), en = "en".equals(language) || indo;
     static Typeface thin, light, displayMedium, displaySemibold, regular, medium, semibold;
     private static boolean loaded;
     private static final Rect BOUNDS = new Rect();
@@ -70,7 +68,7 @@ final class Ui {
 
     private static final String FONT = "fonts/InterVariable.ttf";
 
-    /** "pt", "es", "de", "ru" or "en": the one picked (TV settings or config.properties), or with "auto" the TV's own, else English. */
+    /** "en" or "id": the one picked (TV settings or config.properties), or with "auto" the TV's own, else English. */
     private static String language() {
         String lang = Prefs.language();
         if (lang.equals("en") || lang.equals("id")) return lang;
@@ -83,9 +81,6 @@ final class Ui {
         language = language();
         indo = "id".equals(language);
         en = "en".equals(language) || indo;
-        es = "es".equals(language);
-        de = "de".equals(language);
-        ru = "ru".equals(language);
     }
 
     private static boolean has(AssetManager a, String path) {
@@ -143,28 +138,11 @@ final class Ui {
     }
 
     static String tr(String pt, String english) {
-        return indo ? Indonesian.text(english) : de ? German.text(english) : ru ? Russian.text(english) : es ? Spanish.text(english) : en ? english : pt;
-    }
-
-    /** German comes from German.java here too (keyed by the English, with patterns for text built at runtime). */
-    static String tr(String pt, String english, String spanish) {
-        return indo ? Indonesian.text(english) : de ? German.text(english) : ru ? Russian.text(english) : es ? spanish : en ? english : pt;
+        return indo ? Indonesian.text(english) : en ? english : pt;
     }
 
     static Locale locale() {
-        return indo ? ID : ru ? RU : es ? spanish() : de ? german() : en ? Locale.US : PT;
-    }
-
-    /** The TV's own Spanish (es-MX, es-AR…) when it is in Spanish, Spain's otherwise. */
-    private static Locale spanish() {
-        Locale tv = Locale.getDefault();
-        return "es".equals(tv.getLanguage()) ? tv : new Locale("es", "ES");
-    }
-
-    /** The TV's own German (de-AT, de-CH…) when it is in German, Germany's otherwise. */
-    private static Locale german() {
-        Locale tv = Locale.getDefault();
-        return "de".equals(tv.getLanguage()) ? tv : Locale.GERMANY;
+        return indo ? ID : en ? Locale.US : PT;
     }
 
     /** "21:47" (in English, "9:47", like the iPhone in the US). */
@@ -196,7 +174,7 @@ final class Ui {
         }
     }
 
-    /** "domingo, 18 de outubro" (lowercase, like the iPhone in Portuguese); "Sunday, October 18" in English; "Sonntag, 18. Oktober". */
+    /** "domingo, 18 de outubro" (lowercase, like the iPhone in Portuguese); "Sunday, October 18" in English. */
     /** "Good Evening, Haikal" (the name from Settings; without one, just the greeting), by the TV's clock. */
     static String greeting(long now) {
         java.util.Calendar cal = java.util.Calendar.getInstance();
@@ -226,14 +204,13 @@ final class Ui {
 
     /** "Sun, Dec 27", for the flip clock. */
     static String shortDate(long now) {
-        return new SimpleDateFormat(en && !indo ? "EEE, MMM d" : de ? "EEE, d. MMM" : "EEE, d MMM", indo ? ID : en ? Locale.US : locale()).format(new Date(now));
+        return new SimpleDateFormat(en && !indo ? "EEE, MMM d" : "EEE, d MMM", indo ? ID : en ? Locale.US : locale()).format(new Date(now));
     }
 
     static String date(long now) {
         return indo ? new SimpleDateFormat("EEEE, d MMMM", ID).format(new Date(now))
-                : ru ? new SimpleDateFormat("EEEE, d MMMM", locale()).format(new Date(now))
                 : en ? new SimpleDateFormat("EEEE, MMMM d", Locale.US).format(new Date(now))
-                : new SimpleDateFormat(de ? "EEEE, d. MMMM" : "EEEE, d 'de' MMMM", locale()).format(new Date(now));
+                : new SimpleDateFormat("EEEE, d 'de' MMMM", locale()).format(new Date(now));
     }
 
     /** Spinning arc (work in progress). */

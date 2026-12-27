@@ -711,7 +711,7 @@ public class SettingsActivity extends Activity {
             // Under the sections: what the TV is asking for while it switches, or what went wrong.
             float y = (rowTop(SECTIONS - 1) + MAIN_H + 46) * k;
             String error = !switchHint.isEmpty() ? switchHint : state.optString("error");
-            if (working && (busyText.contains("Permitir") || busyText.contains("Allow") || busyText.contains("разрешите") || busyText.contains("Izinkan"))) {
+            if (working && (busyText.contains("Permitir") || busyText.contains("Allow") || busyText.contains("Izinkan"))) {
                 wrap(c, Ui.tr("Na TV: marque “Sempre permitir” e aperte OK.", "On the TV: tick “Always allow” and press OK."),
                         (L + INSET) * k, y, new TextPaint(warn), 3);
             } else if (!working && !error.isEmpty()) {
@@ -1059,7 +1059,7 @@ public class SettingsActivity extends Activity {
                 if (n == null) continue;
                 y += 38 * k;
                 c.drawText(ago(n.optLong("at")), x, y, hint);
-                y = wrap(c, Ui.ru ? Russian.text(n.optString("text")) : n.optString("text"), x, y + 32 * k, notice, 2);
+                y = wrap(c, n.optString("text"), x, y + 32 * k, notice, 2);
                 shown++;
             }
             if (shown == 0) {
@@ -1122,9 +1122,9 @@ public class SettingsActivity extends Activity {
         private static String metric(JSONObject m, String key) {
             if (m == null || !m.has(key)) return "—";
             long v = m.optLong(key);
-            if (key.equals("homeMs")) return v + (Ui.ru ? " мс" : " ms");
-            if (key.equals("memAvailableMB") && v >= 1024) return String.format(Ui.locale(), Ui.ru ? "%.2f ГБ" : "%.2f GB", v / 1024.0);
-            return v + (Ui.ru ? " МБ" : " MB");
+            if (key.equals("homeMs")) return v + " ms";
+            if (key.equals("memAvailableMB") && v >= 1024) return String.format(Ui.locale(), "%.2f GB", v / 1024.0);
+            return v + " MB";
         }
 
         private static String ago(long at) {
@@ -1688,8 +1688,7 @@ public class SettingsActivity extends Activity {
             }
             float y = (rowTop(Math.max(0, rows - 1)) + LIST_H + 40) * k;
             wrap(c, Ui.tr("OK põe ou tira da prateleira (até " + HomeApps.MAX_SHELF + "). ← → mudam a ordem.",
-                    "OK adds or removes (up to " + HomeApps.MAX_SHELF + "). ← → change the order.",
-                    "OK pone o quita del estante (hasta " + HomeApps.MAX_SHELF + "). ← → cambian el orden."), (L + INSET) * k, y, hint, 2);
+                    "OK adds or removes (up to " + HomeApps.MAX_SHELF + "). ← → change the order."), (L + INSET) * k, y, hint, 2);
         }
 
         private void openPicker(int which) {
