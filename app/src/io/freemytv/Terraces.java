@@ -57,16 +57,19 @@ final class Terraces {
     static final int[] CLOUDS = {0, 3, 8, 8, 8, 3};
     static final float[] HAZE = {0, 0, 1.15f, 1.9f, 1.6f, 3.2f};   // at least this much, by day; half at night
 
-    // The files, far to near: name, top (px at 1920x1080), parallax travel, and the resolution they are stored at: the
-    // soft, hazy ones are kept smaller and scaled up when drawn (about 7 MB for the whole scene at 1080p).
+    // The files, far to near: name, top (px at 1920x1080), parallax travel, height, and the
+    // resolution they are stored at (the soft, hazy ones smaller). They load at the screen's own resolution or at theirs,
+    // whichever is smaller, never less: about 14 MB for the whole scene at 1080p, 9 MB at 720p.
     private static final String[] LAYERS = {"far", "hills", "valley", "terraces", "front"};
     private static final float[] TOP = {264, 392, 412, 524, 852};
     private static final float[] DEPTH = {24, 44, 66, 90, 115};   // past 120 the art's edge would show
-    private static final float[] RES = {0.4f, 0.4f, 0.6f, 0.7f, 0.6f};
-    private static final float LEFT = -160;
+    private static final float[] HEIGHT = {280, 364, 396, 556, 228};
+    private static final float[] RES = {0.6f, 0.6f, 0.85f, 1, 0.85f};
+    private static final float LEFT = -160, WIDTH = 2240;
     private static final int VILLAGE = 3;   // the layer the river and the windows belong to
-    private static final float WATER_X = 772, WATER_Y = 720, LIGHTS_X = 348, LIGHTS_Y = 632;
-    private static final float CLOUD_W = 1100, CLOUD_H = 300, WATER_RES = 0.5f, LIGHTS_RES = 0.4f;
+    private static final float WATER_X = 772, WATER_Y = 720, WATER_W = 604, WATER_H = 272,
+            LIGHTS_X = 348, LIGHTS_Y = 632, LIGHTS_W = 1636, LIGHTS_H = 376;
+    private static final float CLOUD_W = 1100, CLOUD_H = 300, WATER_RES = 0.75f, LIGHTS_RES = 0.5f, CLOUD_RES = 0.65f;
     // Partly cloudy keeps one composition, swaying in place: cloud, x, y, size, opacity.
     private static final float[][] ANCHORS = {{0, 620, 60, 1, 0.95f}, {1, 1230, 20, 1, 0.9f}, {2, -150, 30, 1, 0.85f}};
     // Cloudier skies drift across in two rows: cloud, starting point (0..1), y, size, opacity, seconds to cross.
@@ -131,10 +134,10 @@ final class Terraces {
             Art a = new Art();
             boolean ok = false;
             try {
-                for (int i = 0; i < LAYERS.length; i++) a.layers[i] = read(assets, LAYERS[i], k);
-                a.water = read(assets, "water", k);
-                a.lights = read(assets, "lights", k);
-                for (int i = 0; i < 3; i++) a.clouds[i] = read(assets, "cloud" + (i + 1), k);
+                for (int i = 0; i < LAYERS.length; i++) a.layers[i] = read(assets, LAYERS[i], k / RES[i]);
+                a.water = read(assets, "water", k / WATER_RES);
+                a.lights = read(assets, "lights", k / LIGHTS_RES);
+                for (int i = 0; i < 3; i++) a.clouds[i] = read(assets, "cloud" + (i + 1), k / CLOUD_RES);
                 ok = true;
             } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
                 AppLog.w("terraces: " + e);
@@ -154,7 +157,7 @@ final class Terraces {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inScaled = true;
         o.inDensity = 1920;
-        o.inTargetDensity = Math.max(1, Math.round(1920 * scale));
+        o.inTargetDensity = Math.max(1, Math.round(1920 * Math.min(1, scale)));   // never larger than the file
         try (InputStream in = assets.open("terraces/" + name + ".webp")) {
             Bitmap b = BitmapFactory.decodeStream(in, null, o);
             if (b == null) throw new java.io.IOException(name);
@@ -211,8 +214,8 @@ final class Terraces {
         paint.setColorFilter(null);
     }
 
-    private void place(Canvas c, Bitmap b, float x, float y, float scale) {
-        dst.set(x, y, x + b.getWidth() * scale, y + b.getHeight() * scale);
+    private void place(Canvas c, Bitmap b, float x, float y, float width, float height) {
+        dst.set(x, y, x + width, y + height);
         c.drawBitmap(b, null, dst, paint);
     }
 
@@ -224,18 +227,18 @@ final class Terraces {
             float shift = -parallax * DEPTH[i] * k, x = LEFT * k + shift;
             paint.setColorFilter(tints[i]);
             paint.setAlpha(Math.round(255 * in));
-            place(c, b, x, TOP[i] * k, 1 / RES[i]);
+            place(c, b, x, TOP[i] * k, WIDTH * k, HEIGHT[i] * k);
             if (i == VILLAGE) {
                 float river = 0.45f * Math.min(1, haze) * in, lit = Ui.clamp((night - 0.2f) / 0.6f) * in;
                 if (river > 0.01f) {
                     paint.setColorFilter(waterTint);
                     paint.setAlpha(Math.round(255 * river));
-                    place(c, art.water, x + WATER_X * k, WATER_Y * k, 1 / WATER_RES);
+                    place(c, art.water, x + WATER_X * k, WATER_Y * k, WATER_W * k, WATER_H * k);
                 }
                 if (lit > 0.01f) {
                     paint.setColorFilter(null);
                     paint.setAlpha(Math.round(255 * lit));
-                    place(c, art.lights, x + LIGHTS_X * k, LIGHTS_Y * k, 1 / LIGHTS_RES);
+                    place(c, art.lights, x + LIGHTS_X * k, LIGHTS_Y * k, LIGHTS_W * k, LIGHTS_H * k);
                 }
             }
             paint.setColorFilter(null);
