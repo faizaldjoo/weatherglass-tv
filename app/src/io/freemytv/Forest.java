@@ -228,7 +228,7 @@ final class Forest {
             float x = (q[0] + (float) Math.sin(t * 2 * Math.PI / (140 + i * 35) + i * 1.7) * 60 - parallax * 8) * k, y = q[1] * k;
             dst.set(x, y, x + 1100 * q[2] * k, y + 300 * q[2] * k);
             paint.setAlpha(Math.round(255 * q[3]));
-            c.drawBitmap(pass.clouds[i].on(c), null, dst, paint);
+            pass.clouds[i].draw(c, dst, paint);
         }
     }
 
@@ -246,7 +246,7 @@ final class Forest {
         dst.set(x, y, x + w, y + h);
         paint.setAlpha(255);
         paint.setColorFilter(tints[i]);
-        c.drawBitmap(b.on(c), null, dst, paint);
+        b.draw(c, dst, paint);
         paint.setColorFilter(null);
     }
 

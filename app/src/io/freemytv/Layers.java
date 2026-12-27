@@ -111,6 +111,9 @@ final class Layers {
         else if (done != null) done.run();
     }
 
+    /** How far down image `i`, drawn with its corner at `y`, is still see-through somewhere (px on screen). */
+    float solidFrom(int i, float y) { return y + (on[i].solidFrom + 1) * stretch(i); }
+
     Bitmap get(int i, Canvas c) { return on[i].on(c); }
 
     /** The size image `i` is drawn at, in its own px: 1 when it loaded at the screen's size. */
@@ -128,7 +131,7 @@ final class Layers {
             if (still) x = Math.round(x);
         }
         dst.set(x, y, x + b.width * f, y + b.height * f);
-        c.drawBitmap(b.on(c), null, dst, paint);
+        b.draw(c, dst, paint);
     }
 
     /** Colors an image: black becomes `from`, white becomes `to`. */

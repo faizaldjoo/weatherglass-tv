@@ -208,14 +208,14 @@ final class Terraces {
             x -= parallax * 30 * k;
             dst.set(x, y, x + width, y + width * CLOUD_H / CLOUD_W);
             paint.setAlpha(Math.round(255 * a * in));
-            c.drawBitmap(art.clouds[(int) q[0]].on(c), null, dst, paint);
+            art.clouds[(int) q[0]].draw(c, dst, paint);
         }
         paint.setColorFilter(null);
     }
 
     private void place(Canvas c, SceneImage b, float x, float y, float width, float height) {
         dst.set(x, y, x + width, y + height);
-        c.drawBitmap(b.on(c), null, dst, paint);
+        b.draw(c, dst, paint);
     }
 
     /** The five depths with mist between them, the river in the sky's color and, as night falls, the lit windows. */

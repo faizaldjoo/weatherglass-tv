@@ -205,7 +205,8 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
   ripples and splashes where a scene has water or ground (`PADDIES`, `SHORE`), drops on the glass. Its images (0.5 MB) load only while it rains.
   Its hundreds of stamps go out in a few `drawVertices` batches (Android 9 can't: one by one there); add new ones through `add`, never `drawBitmap`.
 - The sceneries' images are `SceneImage`s: the pixels only on the GPU, plus a sixteenth of them for the frosted glass, which is painted
-  off screen (a hardware bitmap can't be drawn there). Load new art through it (or `Layers`), or it is in memory twice.
+  off screen (a hardware bitmap can't be drawn there). Load new art through it (or `Layers`), or it is in memory twice. Draw it with
+  `SceneImage.draw`, which leaves out the see-through parts: the GPU pays for clear pixels too.
 - *Theme* in Settings is tried on live: `Prefs.startTrial` keeps its choices in memory (`LOOK`), the home screen stays alive behind the
   drawer (`HomeActivity.showBehind`, `restyle`), and Back asks Apply or Discard. Only Apply saves; a new Theme row goes in `LOOK` too.
 - After any change, `./build.sh` must end with `Built FreeMyTV.apk`.

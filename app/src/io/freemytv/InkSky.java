@@ -428,13 +428,18 @@ final class InkSky {
         drawWet(c, kind, drizzle, t, parallax, motion);
     }
 
+    private float skyEnd;   // where drawSky may stop (0: the whole height)
+
     /** Voyage: the shared sky, then the clouds, the sea, the ship and the crew under their flag. */
     private void drawVoyage(Canvas c, int kind, boolean drizzle, float hour, float t, float parallax, boolean motion) {
         voyageLook(kind, hour, look);
         float sway = -parallax * 10 * k;
-        drawSky(c, kind, hour, t, sway, Voyage.HORIZON / 1080);
         float shown = voyage.prepare(Prefs.assets(), k, parallax, motion, onArt);
         if (whole && shown > 0) shown = 1;
+        // Behind the sea nobody sees the sky: painting it there was a third of a screen for nothing
+        skyEnd = shown == 1 ? Math.min(h, voyage.skyEnd(k)) : h;
+        drawSky(c, kind, hour, t, sway, Voyage.HORIZON / 1080);
+        skyEnd = 0;
         if (shown > 0) {
             int saved = shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * shown)) : -1;
             voyage.tint(shaderKey, look);
@@ -483,7 +488,7 @@ final class InkSky {
         }
         fill.setShader(skyGradient);
         fill.setAlpha(255);
-        c.drawRect(0, 0, w, h, fill);
+        c.drawRect(0, 0, w, skyEnd > 0 ? skyEnd : h, fill);
         fill.setShader(null);
 
         if (look.stars > 0.01f) {
