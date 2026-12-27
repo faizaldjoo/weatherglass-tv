@@ -58,15 +58,15 @@ final class Terraces {
     static final float[] HAZE = {0, 0, 1.15f, 1.9f, 1.6f, 3.2f};   // at least this much, by day; half at night
 
     // The files, far to near: name, top (px at 1920x1080), parallax travel, and the resolution they are stored at: the
-    // soft, hazy ones are kept smaller and scaled up when drawn (about 10 MB for the whole scene at 1080p).
+    // soft, hazy ones are kept smaller and scaled up when drawn (about 7 MB for the whole scene at 1080p).
     private static final String[] LAYERS = {"far", "hills", "valley", "terraces", "front"};
     private static final float[] TOP = {264, 392, 412, 524, 852};
     private static final float[] DEPTH = {24, 44, 66, 90, 115};   // past 120 the art's edge would show
-    private static final float[] RES = {0.5f, 0.5f, 0.75f, 0.85f, 0.75f};
+    private static final float[] RES = {0.4f, 0.4f, 0.6f, 0.7f, 0.6f};
     private static final float LEFT = -160;
     private static final int VILLAGE = 3;   // the layer the river and the windows belong to
     private static final float WATER_X = 772, WATER_Y = 720, LIGHTS_X = 348, LIGHTS_Y = 632;
-    private static final float CLOUD_W = 1100, CLOUD_H = 300, WATER_RES = 0.75f, LIGHTS_RES = 0.5f;
+    private static final float CLOUD_W = 1100, CLOUD_H = 300, WATER_RES = 0.5f, LIGHTS_RES = 0.4f;
     // Partly cloudy keeps one composition, swaying in place: cloud, x, y, size, opacity.
     private static final float[][] ANCHORS = {{0, 620, 60, 1, 0.95f}, {1, 1230, 20, 1, 0.9f}, {2, -150, 30, 1, 0.85f}};
     // Cloudier skies drift across in two rows: cloud, starting point (0..1), y, size, opacity, seconds to cross.
