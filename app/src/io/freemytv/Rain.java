@@ -108,7 +108,7 @@ final class Rain {
 
     /** The far rain: one wide soft image whose left and right edges meet, drifting with the wind. */
     private void drawCurtains(Canvas c, int level, int color, float shown, float t, float parallax, int w, int h, float k) {
-        Bitmap b = art.get(CURTAIN);
+        Bitmap b = art.get(CURTAIN, c);
         float wide = w * 1.25f, x = (float) ((t * (level == STORM ? 46.0 : 22.0) * k + parallax * 30 * k) % wide);
         x = -(x + wide) % wide;
         paint.setColor(Ui.alpha(color | 0xFF000000, shown * (level == STORM ? 0.38f : level == RAIN ? 0.3f : 0.18f)));
@@ -119,7 +119,7 @@ final class Rain {
     }
 
     private void drawStreaks(Canvas c, int level, int color, float strength, float t, float parallax, int w, int h, float k) {
-        Bitmap b = art.get(MARKS);
+        Bitmap b = art.get(MARKS, c);
         float f = b.getWidth() / (float) MARKS_W;
         src.set(0, 0, Math.round(16 * f), Math.round(160 * f));
         // The whole fall leans with the wind, which comes in gusts: the canvas turns, so every streak stays an upright stamp
@@ -145,7 +145,7 @@ final class Rain {
     /** Ripples on the water and small splashes on the ground, each a moment long, somewhere else every time. */
     private void drawLandings(Canvas c, int level, float[][] places, int color, float strength, float t, float parallax, float k) {
         if (places.length == 0) return;
-        Bitmap b = art.get(MARKS);
+        Bitmap b = art.get(MARKS, c);
         float f = b.getWidth() / (float) MARKS_W;
         for (int i = 0; i < LANDINGS[level]; i++) {
             float[] p = places[i % places.length];
@@ -183,7 +183,7 @@ final class Rain {
             runBend[i] = hash(i, turn + 80) * 6;
             runR[i] = runSize[i] * (0.85f + 0.3f * hash(i, turn + 120));
         }
-        Bitmap b = art.get(DROPS);
+        Bitmap b = art.get(DROPS, c);
         float f = b.getWidth() / (float) ATLAS_W;
         for (int i = 0; i < ON_GLASS[level]; i++) {
             double way = t / life[i] + phase[i];
@@ -199,7 +199,7 @@ final class Rain {
             if (r < 0.9f || seen < 0.02f) continue;
             stamp(c, b, f, size[i] >= 6 ? 1 + i % 7 : -1 - i % 16, x + shift, y, r, 1, shown * seen, k);
         }
-        Bitmap wet = art.get(TRAIL);
+        Bitmap wet = art.get(TRAIL, c);
         for (int i = 0; i < running; i++) {
             float r = runR[i], y = runY[i], top = Math.max(TOP - 60, y - WET);
             // The trail, bent along the way it came

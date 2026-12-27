@@ -91,13 +91,13 @@ final class Forest {
     /** One loaded set, at one screen width. */
     private static final class Art {
         final int set;
-        final Bitmap[] layers = new Bitmap[LAYERS], clouds = new Bitmap[3];
+        final SceneImage[] layers = new SceneImage[LAYERS], clouds = new SceneImage[3];
 
         Art(int set) { this.set = set; }
 
         void recycle() {
-            for (Bitmap b : layers) if (b != null) b.recycle();
-            for (Bitmap b : clouds) if (b != null) b.recycle();
+            SceneImage.recycle(layers);
+            SceneImage.recycle(clouds);
         }
     }
 
@@ -172,13 +172,14 @@ final class Forest {
             o.inDensity = 1920;
             o.inTargetDensity = Math.max(1, Math.round(1920 * Math.min(1, k / RES)));   // never larger than the file
             for (int i = 0; i < LAYERS; i++) {
+                Bitmap b;
                 try (InputStream in = assets.open("forest/" + (set == 1 ? "clear_" : "mist_") + NAMES[i] + ".webp")) {
-                    a.layers[i] = BitmapFactory.decodeStream(in, null, o);
+                    b = BitmapFactory.decodeStream(in, null, o);
                 }
-                if (a.layers[i] == null) throw new java.io.IOException(NAMES[i]);
-                a.layers[i].setDensity(Bitmap.DENSITY_NONE);
+                if (b == null) throw new java.io.IOException(NAMES[i]);
+                a.layers[i] = new SceneImage(b);
             }
-            if (set == 1) for (int i = 0; i < 3; i++) a.clouds[i] = InkSky.cloud(i, 0xFFFFFFFF, 1, k);
+            if (set == 1) for (int i = 0; i < 3; i++) a.clouds[i] = new SceneImage(InkSky.cloud(i, 0xFFFFFFFF, 1, k));
             ok = true;
         } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
             AppLog.w("forest: " + e);
@@ -227,25 +228,25 @@ final class Forest {
             float x = (q[0] + (float) Math.sin(t * 2 * Math.PI / (140 + i * 35) + i * 1.7) * 60 - parallax * 8) * k, y = q[1] * k;
             dst.set(x, y, x + 1100 * q[2] * k, y + 300 * q[2] * k);
             paint.setAlpha(Math.round(255 * q[3]));
-            c.drawBitmap(pass.clouds[i], null, dst, paint);
+            c.drawBitmap(pass.clouds[i].on(c), null, dst, paint);
         }
     }
 
     /** One depth, far (0) to near (3). */
     void drawLayer(Canvas c, int i, float parallax, float k) {
-        Bitmap b = pass.layers[i];
+        SceneImage b = pass.layers[i];
         float x = (LEFT - parallax * DEPTH[i]) * k, y = TOP[pass.set][i] * k, w = WIDTH * k, h = HEIGHT[pass.set][i] * k;
         // Pixel for pixel when it loaded at the screen's size: on whole pixels once the scene rests, so it stays sharp
-        if (Math.abs(b.getWidth() - w) < 1.5f && Math.abs(b.getHeight() - h) < 1.5f) {
-            w = b.getWidth();
-            h = b.getHeight();
+        if (Math.abs(b.width - w) < 1.5f && Math.abs(b.height - h) < 1.5f) {
+            w = b.width;
+            h = b.height;
             y = Math.round(y);
             if (still) x = Math.round(x);
         }
         dst.set(x, y, x + w, y + h);
         paint.setAlpha(255);
         paint.setColorFilter(tints[i]);
-        c.drawBitmap(b, null, dst, paint);
+        c.drawBitmap(b.on(c), null, dst, paint);
         paint.setColorFilter(null);
     }
 

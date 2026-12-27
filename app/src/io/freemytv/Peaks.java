@@ -56,7 +56,7 @@ final class Peaks {
 
     /** A brushed wisp of cloud, `size` times 1100x300 px at 1920. */
     void drawWisp(Canvas c, int i, float x, float y, float size, float k, int color, float alpha) {
-        Bitmap b = art.get(DEPTHS + i % 3);
+        Bitmap b = art.get(DEPTHS + i % 3, c);
         dst.set(x, y, x + 1100 * size * k, y + 300 * size * k);
         paint.setColor(Ui.alpha(color | 0xFF000000, alpha));
         c.drawBitmap(b, null, dst, paint);
@@ -72,7 +72,7 @@ final class Peaks {
             paint.setColorFilter(null);
             if (i >= MIST_Y.length) continue;
             float x = -420 + (float) Math.sin(t * 2 * Math.PI / (50 + i * 15) + i * 2) * 200 - parallax * TRAVEL[i];
-            Bitmap b = art.get(DEPTHS + (i + 1) % 3);
+            Bitmap b = art.get(DEPTHS + (i + 1) % 3, c);
             dst.set(x * k, MIST_Y[i] * k, (x + 2750) * k, (MIST_Y[i] + 285) * k);
             paint.setColor(Ui.alpha(mist | 0xFF000000, a));
             c.drawBitmap(b, null, dst, paint);

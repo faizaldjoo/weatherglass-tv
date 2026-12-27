@@ -21,10 +21,10 @@ final class Layers {
     private final float[] scale;       // px at 1920 for each px of the file
     private final int masks;           // the last ones hold only a shape, drawn in the paint's color
     private final Object lock = new Object();
-    private Bitmap[] ready;            // guarded by lock
+    private SceneImage[] ready;            // guarded by lock
     private int generation;            // guarded by lock: images loaded for an older one are thrown away
     private boolean loading, failed;   // guarded by lock
-    private Bitmap[] on;
+    private SceneImage[] on;
     private float k;
     private long shownAt;
     private float lastParallax;
@@ -43,15 +43,11 @@ final class Layers {
         synchronized (lock) {
             generation++;
             loading = failed = false;
-            recycle(ready);
+            SceneImage.recycle(ready);
             ready = null;
         }
-        recycle(on);
+        SceneImage.recycle(on);
         on = null;
-    }
-
-    private static void recycle(Bitmap[] all) {
-        if (all != null) for (Bitmap b : all) if (b != null) b.recycle();
     }
 
     /**
@@ -62,7 +58,7 @@ final class Layers {
         long now = SystemClock.uptimeMillis();
         synchronized (lock) {
             if (ready != null) {
-                recycle(on);
+                SceneImage.recycle(on);
                 on = ready;
                 ready = null;
                 loading = false;
@@ -82,7 +78,7 @@ final class Layers {
     }
 
     private void read(AssetManager assets, float k, int mine, Runnable done) {
-        Bitmap[] all = new Bitmap[names.length];
+        SceneImage[] all = new SceneImage[names.length];
         boolean ok = false;
         try {
             for (int i = 0; i < all.length; i++) {
@@ -90,16 +86,17 @@ final class Layers {
                 o.inScaled = true;
                 o.inDensity = 1920;
                 o.inTargetDensity = Math.max(1, Math.round(1920 * Math.min(1, k * scale[i])));
+                Bitmap b;
                 try (InputStream in = assets.open(dir + "/" + names[i] + ".webp")) {
-                    all[i] = BitmapFactory.decodeStream(in, null, o);
+                    b = BitmapFactory.decodeStream(in, null, o);
                 }
-                if (all[i] == null) throw new java.io.IOException(names[i]);
+                if (b == null) throw new java.io.IOException(names[i]);
                 if (i >= all.length - masks) {
-                    Bitmap color = all[i];
-                    all[i] = color.extractAlpha();
+                    Bitmap color = b;
+                    b = color.extractAlpha();
                     color.recycle();
                 }
-                all[i].setDensity(Bitmap.DENSITY_NONE);
+                all[i] = new SceneImage(b);
             }
             ok = true;
         } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
@@ -110,11 +107,11 @@ final class Layers {
             else if (ok) ready = all;
             else { loading = false; failed = true; }
         }
-        if (!ok) recycle(all);
+        if (!ok) SceneImage.recycle(all);
         else if (done != null) done.run();
     }
 
-    Bitmap get(int i) { return on[i]; }
+    Bitmap get(int i, Canvas c) { return on[i].on(c); }
 
     /** The size image `i` is drawn at, in its own px: 1 when it loaded at the screen's size. */
     float stretch(int i) {
@@ -124,14 +121,14 @@ final class Layers {
 
     /** Draws image `i` with its corner at x, y (px on screen): on whole pixels once the scene rests, so it stays sharp. */
     void draw(Canvas c, int i, float x, float y, Paint paint) {
-        Bitmap b = on[i];
+        SceneImage b = on[i];
         float f = stretch(i);
         if (f == 1) {
             y = Math.round(y);
             if (still) x = Math.round(x);
         }
-        dst.set(x, y, x + b.getWidth() * f, y + b.getHeight() * f);
-        c.drawBitmap(b, null, dst, paint);
+        dst.set(x, y, x + b.width * f, y + b.height * f);
+        c.drawBitmap(b.on(c), null, dst, paint);
     }
 
     /** Colors an image: black becomes `from`, white becomes `to`. */

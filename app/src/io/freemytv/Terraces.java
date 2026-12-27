@@ -79,12 +79,12 @@ final class Terraces {
 
     /** One loaded set, at one screen width. */
     private static final class Art {
-        final Bitmap[] layers = new Bitmap[LAYERS.length], clouds = new Bitmap[3];
-        Bitmap water, lights;
+        final SceneImage[] layers = new SceneImage[LAYERS.length], clouds = new SceneImage[3];
+        SceneImage water, lights;
 
         void recycle() {
-            for (Bitmap b : layers) if (b != null) b.recycle();
-            for (Bitmap b : clouds) if (b != null) b.recycle();
+            SceneImage.recycle(layers);
+            SceneImage.recycle(clouds);
             if (water != null) water.recycle();
             if (lights != null) lights.recycle();
         }
@@ -153,7 +153,7 @@ final class Terraces {
         return false;
     }
 
-    private static Bitmap read(AssetManager assets, String name, float scale) throws java.io.IOException {
+    private static SceneImage read(AssetManager assets, String name, float scale) throws java.io.IOException {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inScaled = true;
         o.inDensity = 1920;
@@ -161,8 +161,7 @@ final class Terraces {
         try (InputStream in = assets.open("terraces/" + name + ".webp")) {
             Bitmap b = BitmapFactory.decodeStream(in, null, o);
             if (b == null) throw new java.io.IOException(name);
-            b.setDensity(Bitmap.DENSITY_NONE);
-            return b;
+            return new SceneImage(b);
         }
     }
 
@@ -209,21 +208,21 @@ final class Terraces {
             x -= parallax * 30 * k;
             dst.set(x, y, x + width, y + width * CLOUD_H / CLOUD_W);
             paint.setAlpha(Math.round(255 * a * in));
-            c.drawBitmap(art.clouds[(int) q[0]], null, dst, paint);
+            c.drawBitmap(art.clouds[(int) q[0]].on(c), null, dst, paint);
         }
         paint.setColorFilter(null);
     }
 
-    private void place(Canvas c, Bitmap b, float x, float y, float width, float height) {
+    private void place(Canvas c, SceneImage b, float x, float y, float width, float height) {
         dst.set(x, y, x + width, y + height);
-        c.drawBitmap(b, null, dst, paint);
+        c.drawBitmap(b.on(c), null, dst, paint);
     }
 
     /** The five depths with mist between them, the river in the sky's color and, as night falls, the lit windows. */
     void drawLand(Canvas c, float t, float parallax, float k, float night, float haze, int mistColor, Bitmap mist, boolean motion) {
         float in = shown(motion);
         for (int i = 0; i < LAYERS.length; i++) {
-            Bitmap b = art.layers[i];
+            SceneImage b = art.layers[i];
             float shift = -parallax * DEPTH[i] * k, x = LEFT * k + shift;
             paint.setColorFilter(tints[i]);
             paint.setAlpha(Math.round(255 * in));

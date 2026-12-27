@@ -155,7 +155,7 @@ final class Voyage {
 
     /** The flag: a ripple that runs from the pole to the torn end, on a mesh, its folds a little darker. */
     private void drawFlag(Canvas c, int kind, float t, float parallax, float k) {
-        Bitmap b = art.get(FLAG);
+        Bitmap b = art.get(FLAG, c);
         float s = SCALE[FLAG] * k, x0 = (AT[FLAG][0] - parallax * AT[FLAG][2]) * k, y0 = AT[FLAG][1] * k, wave = WAVE[kind];
         for (int i = 0, v = 0; i <= ROWS; i++) {
             for (int j = 0; j <= COLS; j++, v++) {
