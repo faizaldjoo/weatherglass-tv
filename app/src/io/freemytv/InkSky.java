@@ -25,6 +25,9 @@ import java.util.Random;
  *
  * Hours here are on a fixed day with sunrise at 5:45 and sunset at 17:42; the home screen maps the real time onto it
  * with the day's real sunrise and sunset (canonical()).
+ *
+ * The "Rice terraces" wallpaper is drawn here too: the same sky, sun, stars, rain and hours, with its own colors, the
+ * sun's own path and the art of Terraces in place of the mountains and clouds.
  */
 final class InkSky {
     private static final int CLEAR = 0, PARTLY = 1, CLOUDY = 2, RAIN = 3, STORM = 4, FOG = 5;
@@ -130,6 +133,9 @@ final class InkSky {
         }
     }
     private Art art, fading;
+    private final Terraces terraces = new Terraces();
+    private boolean scene;      // the last frame drew the rice terraces
+    Runnable onArt;             // the terraces' images have loaded (called on their thread): draw again
     private long fadeAt;
     private final Object lock = new Object();
     private Art ready;                              // guarded by lock
@@ -174,6 +180,7 @@ final class InkSky {
         h = height;
         k = w / 1920f;
         shaderKey = -1;
+        terraces.release();
         if (art != null) art.recycle();
         if (fading != null) fading.recycle();
         art = fading = null;
@@ -199,6 +206,7 @@ final class InkSky {
 
     /** Frees the mountains and clouds (the home screen going away, e.g. for the screensaver); drawn again when needed. */
     void release() {
+        terraces.release();
         if (art != null) art.recycle();
         if (fading != null) fading.recycle();
         art = fading = null;
@@ -222,18 +230,20 @@ final class InkSky {
 
     /** How much night (0 by day, 1 at night) at this hour of the fixed day. */
     static float night(float hour) {
-        time(hour, scratch);
+        time(hour, scratch, false);
         return scratch.night;
     }
 
     /** The clear sky at an hour, eased between the keyframes. */
-    private static void time(float hour, Look out) {
+    private static void time(float hour, Look out, boolean terraces) {
         hour = ((hour % 24) + 24) % 24;
         int i = 0;
         while (HOURS[i + 1] <= hour) i++;
         float t = (hour - HOURS[i]) / (HOURS[i + 1] - HOURS[i]), e = t * t * (3 - 2 * t);
-        int[] a = COLORS[i], b = COLORS[i + 1];
-        float[] va = VALUES[i], vb = VALUES[i + 1];
+        int[][] colors = terraces ? Terraces.COLORS : COLORS;
+        float[][] values = terraces ? Terraces.VALUES : VALUES;
+        int[] a = colors[i], b = colors[i + 1];
+        float[] va = values[i], vb = values[i + 1];
         out.sky0 = blend(a[0], b[0], e);
         out.sky1 = blend(a[1], b[1], e);
         out.far = blend(a[2], b[2], e);
@@ -258,7 +268,7 @@ final class InkSky {
 
     /** The look for a weather (WeatherSky kind) at an hour: the time's sky, tinted toward that weather. */
     private static void look(int kind, float hour, Look out) {
-        time(hour, out);
+        time(hour, out, false);
         float n = out.night, s = TINT[kind];
         int[] d = DAY[kind], q = NIGHT[kind];
         out.sky0 = blend(out.sky0, blend(d[0], q[0], n), s);
@@ -276,9 +286,30 @@ final class InkSky {
         if (kind > PARTLY) out.mist = 1;
     }
 
+    /** The same for the rice terraces: `far` is the light on the art, `near` the light on the clouds, `mist` the haze. */
+    private static void terracesLook(int kind, float hour, Look out) {
+        time(hour, out, true);
+        float n = out.night, s = Terraces.TINT[kind];
+        int[] d = Terraces.DAY[kind], q = Terraces.NIGHT[kind];
+        out.sky0 = blend(out.sky0, blend(d[0], q[0], n), s);
+        out.sky1 = blend(out.sky1, blend(d[1], q[1], n), s);
+        out.far = blend(out.far, blend(d[2], q[2], n), s);
+        out.near = blend(out.near, blend(d[3], q[3], n), s);
+        out.sunA *= n >= 0.5f ? Terraces.NIGHT_SUN[kind] : Terraces.DAY_SUN[kind];
+        out.stars = n > 0.6f && kind <= PARTLY ? (n - 0.6f) / 0.4f : 0;
+        out.clouds = Terraces.CLOUDS[kind];
+        out.fog = kind == FOG;
+        out.mist = Math.max(out.mist, Terraces.HAZE[kind] * (1 - 0.5f * n));
+    }
+
     /** The color the glass (shelf, drawer) should take: the misty mountains behind it. */
     int glassColor(int code, float hour) {
         Look l = new Look();
+        if (Prefs.terraces()) {
+            terracesLook(WeatherSky.kind(code), hour, l);
+            int field = 0xFF000000 | 0x8C * ((l.far >> 16) & 255) / 255 << 16 | 0xAE * ((l.far >> 8) & 255) / 255 << 8 | 0x46 * (l.far & 255) / 255;
+            return blend(field, l.sky1, 0.35f);
+        }
         look(WeatherSky.kind(code), hour, l);
         return blend(blend(l.far, l.near, 0.45f), l.sky1, 0.35f);
     }
@@ -308,6 +339,15 @@ final class InkSky {
         boolean drizzle = code >= 51 && code <= 57;
         int kind = drizzle ? CLOUDY : WeatherSky.kind(code);
         float t = motion ? (ms % 3_600_000L) / 1000f : 0;
+        if (scene != Prefs.terraces()) {
+            scene = !scene;
+            release();   // the other wallpaper's images
+            shaderKey = -1;
+        }
+        if (scene) {
+            drawTerraces(c, kind, drizzle, hour, t, parallax, motion);
+            return;
+        }
         look(kind, hour, look);
         boolean night = look.night >= 0.5f;
 
@@ -331,33 +371,7 @@ final class InkSky {
             }, "InkSky").start();
         }
 
-        // Sky
-        long sk = kind * 10000L + Math.round(hour * 60);
-        if (sk != shaderKey) {
-            shaderKey = sk;
-            skyGradient = new LinearGradient(0, 0, 0, h * 0.62f, look.sky0, look.sky1, Shader.TileMode.CLAMP);
-            if (look.sun0 != 0) {
-                float x = look.sx * k, y = look.sy * k, r = look.sr * k;
-                sunGlow = new RadialGradient(x, y, r * 3, new int[] {Ui.alpha(look.sun0, look.moon ? 0.2f : 0.16f), Ui.alpha(look.sun0, look.moon ? 0.2f : 0.16f), look.sun0 & 0x00FFFFFF},
-                        new float[] {0, 0.27f, 1}, Shader.TileMode.CLAMP);
-                sunGradient = new LinearGradient(0, y - r, 0, y + r, new int[] {look.sun0, blend(look.sun0, look.sun1, 0.3f),
-                        blend(look.sun1, look.sky1, look.moon ? 0 : 0.25f)}, new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
-            }
-        }
-        fill.setShader(skyGradient);
-        fill.setAlpha(255);
-        c.drawRect(0, 0, w, h, fill);
-        fill.setShader(null);
-
-        float far = -parallax * FAR * k;
-        if (look.stars > 0.01f) {
-            for (int i = 0; i < stars.length; i += 4) {
-                float a = look.stars * (0.35f + 0.45f * (0.5f + 0.5f * (float) Math.sin(t * 1.3f + stars[i + 3])));
-                fill.setColor(Ui.alpha(0xFFF0E8D2, a));
-                c.drawCircle(stars[i] + far, stars[i + 1], stars[i + 2] * 1.4f * k, fill);
-            }
-        }
-        if (look.sun0 != 0 && look.sunA > 0.01f) drawDisc(c, far, t);
+        drawSky(c, kind, hour, t, -parallax * FAR * k, 0.62f);
 
         // Soft cloud washes: partly cloudy keeps a fixed composition swaying in place; cloudier skies drift across
         if (look.clouds > 0 && art.clouds[0] != null) {
@@ -409,6 +423,54 @@ final class InkSky {
             c.drawBitmap(mist, drift, (440 + i * 110) * k, bitmapPaint);
         }
 
+        drawWet(c, kind, drizzle, t, parallax, night);
+    }
+
+    /** The rice terraces: the shared sky, then the illustrated clouds and land once their images have loaded. */
+    private void drawTerraces(Canvas c, int kind, boolean drizzle, float hour, float t, float parallax, boolean motion) {
+        terracesLook(kind, hour, look);
+        boolean night = look.night >= 0.5f;
+        drawSky(c, kind, hour, t, -parallax * 14 * k, 0.52f);
+        if (terraces.load(Prefs.assets(), k, onArt)) {
+            terraces.tint(shaderKey, look.sky0, look.sky1, look.far, look.near, look.mist);
+            terraces.drawClouds(c, kind, look.clouds, t, parallax, w, k, motion);
+            if (kind == STORM) helper.drawLightning(c, t, -parallax * 24 * k);
+            terraces.drawLand(c, t, parallax, k, look.night, look.mist, look.sky1, helper.mist(), motion);
+        }
+        drawWet(c, kind, drizzle, t, parallax, night);
+    }
+
+    /** The sky (its gradient ends at `reach` of the height), the stars and the sun or the moon. */
+    private void drawSky(Canvas c, int kind, float hour, float t, float far, float reach) {
+        long sk = kind * 10000L + Math.round(hour * 60);
+        if (sk != shaderKey) {
+            shaderKey = sk;
+            skyGradient = new LinearGradient(0, 0, 0, h * reach, look.sky0, look.sky1, Shader.TileMode.CLAMP);
+            if (look.sun0 != 0) {
+                float glow = scene ? 0.34f : look.moon ? 0.2f : 0.16f;
+                float x = look.sx * k, y = look.sy * k, r = look.sr * k;
+                sunGlow = new RadialGradient(x, y, r * 3, new int[] {Ui.alpha(look.sun0, glow), Ui.alpha(look.sun0, glow), look.sun0 & 0x00FFFFFF},
+                        new float[] {0, 0.27f, 1}, Shader.TileMode.CLAMP);
+                sunGradient = new LinearGradient(0, y - r, 0, y + r, new int[] {look.sun0, blend(look.sun0, look.sun1, 0.3f),
+                        blend(look.sun1, look.sky1, look.moon ? 0 : 0.25f)}, new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
+            }
+        }
+        fill.setShader(skyGradient);
+        fill.setAlpha(255);
+        c.drawRect(0, 0, w, h, fill);
+        fill.setShader(null);
+
+        if (look.stars > 0.01f) {
+            for (int i = 0; i < stars.length; i += 4) {
+                float a = look.stars * (0.35f + 0.45f * (0.5f + 0.5f * (float) Math.sin(t * 1.3f + stars[i + 3])));
+                fill.setColor(Ui.alpha(0xFFF0E8D2, a));
+                c.drawCircle(stars[i] + far, stars[i + 1], stars[i + 2] * 1.4f * k, fill);
+            }
+        }
+        if (look.sun0 != 0 && look.sunA > 0.01f) drawDisc(c, far, t);
+    }
+
+    private void drawWet(Canvas c, int kind, boolean drizzle, float t, float parallax, boolean night) {
         if (drizzle) drawGlass(c, t, 0, night, -parallax * NEAR * k);
         if (kind == RAIN || kind == STORM) {
             drawRain(c, t, -parallax * NEAR * k, kind == STORM, night);   // light rain outside, faint
@@ -530,6 +592,7 @@ final class InkSky {
         c.drawCircle(look.sx * k, y, r, fill);
         fill.setShader(null);
         c.restore();
+        if (scene) return;   // the brush bands belong to the ink
         disc.reset();
         disc.addCircle(x, y, r, Path.Direction.CW);
         c.save();
@@ -664,7 +727,7 @@ final class InkSky {
         return b;
     }
 
-    private static int blend(int a, int b, float t) {
+    static int blend(int a, int b, float t) {
         if (t <= 0) return a;
         if (t >= 1) return b;
         int aa = a >>> 24, ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;

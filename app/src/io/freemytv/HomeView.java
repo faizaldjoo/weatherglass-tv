@@ -477,6 +477,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         drawerLayer = new Layer(a, DRAWER);
         sheetLayer = new Layer(a, SHEET);
         toastLayer = new Layer(a, TOAST);
+        inkSky.onArt = () -> post(() -> {   // the terraces have loaded: the frosted glass takes them too
+            frostStale = true;
+            sky.invalidate();
+            platter.invalidate();
+            status.invalidate();
+        });
         // Hardware layers on the GPU: only the one that changed is redrawn; moving, fading and scaling stay cheap.
         // Not on Android 9 to 11: on older GPUs (a Mi Box 3's Mali-450) redrawing and compositing a big layer on every
         // frame cost more than drawing straight to the screen (measured: focus on the picks 33 → 12 ms a frame, the
@@ -611,9 +617,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         });
     }
 
-    /** The ink mountains are the background (Wallpaper setting). */
+    /** A live scene, the ink mountains or the rice terraces, is the background (Theme setting). */
     private boolean inkOn() {
-        return Prefs.wallpaper().equals("ink");
+        return Prefs.liveScene();
     }
 
     /**
@@ -1581,6 +1587,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float total = spacing * (n - 1);
         for (int i = 0; i < n; i++) total += q.glyphs[i] + gap + q.widths[i];
         float x = right - total;
+        if (clock && Prefs.terraces()) {   // the fields' lines run through the numbers: they sit on a chip of glass
+            tmp.set(x - 24 * k, base - cap - 15 * k, right + 24 * k, base + 15 * k);
+            glassChip(c, tmp, tmp.height() / 2);
+        }
         int coinColor = clock ? text.getColor() : Ui.alpha(tone(0xB38E8E93, 0x8CFFFFFF), fade);
         for (int i = 0; i < n; i++) {
             Glyphs.coin(getContext(), c, HomeData.COINS[coins[i]], x + q.glyphs[i] / 2, base - cap / 2, cap, coinColor);
@@ -1591,7 +1601,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         text.setColor(textColor);
         String stale = HomeData.staleness(data.pricesAt, HomeData.pricesEvery());
         if (stale.isEmpty()) return;
-        c.drawText(stale, right - total - 24 * k, base, staleQuote);
+        c.drawText(stale, right - total - (clock && Prefs.terraces() ? 40 : 24) * k, base, staleQuote);
     }
 
     private void drawTiles(Canvas c) {

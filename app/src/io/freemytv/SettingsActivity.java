@@ -1320,6 +1320,7 @@ public class SettingsActivity extends Activity {
             v[CITY_ROW] = !cityStatus.isEmpty() ? cityStatus : Prefs.city().isEmpty() ? Ui.tr("Escolher", "Choose") : Prefs.city();
             String wp = Prefs.wallpaper();
             v[WALLPAPER_ROW] = wp.equals("photos") ? Ui.tr("Filme", "Movie") : wp.equals("lite") ? "Lite"
+                    : wp.equals("terraces") ? Ui.tr("Terraços de arroz", "Rice terraces")
                     : wp.equals("ink") ? Ui.tr("Papel de parede vivo", "Live wallpaper") : Ui.tr("Céu do clima", "Weather sky");
             v[MOTION_ROW] = onOff(Prefs.wallpaperMotion());
             String[] weathers = {Ui.tr("Ao vivo", "Live"), Ui.tr("Céu limpo", "Clear"), Ui.tr("Parcialmente nublado", "Partly cloudy"),
