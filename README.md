@@ -21,7 +21,12 @@ Modified by xACTDx · English and Bahasa Indonesia
 
 ### Three themes
 
-- **Live wallpaper.** Pick the scenery, ink mountains, rice terraces or a pine forest (*Theme → Scenery*), under a painted sky that follows the real weather and the real hour in your city: sunrise, noon, golden hour, a rain shower, a starry night. The clouds take the sky's warm colour when the sun is low. The clock is a flip clock whose cards turn with the minute, or (*Theme → Clock style*) glass: clock, weather and date on cards that catch the light from the side the sun or the moon is on, frosted or transparent as you like, and a Sky preview lets you see any weather at any hour. The rice terraces have five depths that glide as you move, mist between the hills, and village windows that light up at night. The pine forest is clear under a clear sky and around noon, and fills with drifting mist for the rest.
+- **Live wallpaper.** A painted sky that follows the real weather and the real hour in your city: sunrise, noon, golden hour, a rain shower, a starry night. Pick the scenery under it (*Theme → Scenery*):
+  - **Ink mountains:** brushed peaks with mist drifting between them, and a few birds.
+  - **Rice terraces:** five depths that glide as you move, and village windows that light up at night.
+  - **Pine forest:** clear under a clear sky and around noon, full of drifting mist for the rest.
+
+  When it rains outside, rain falls at three depths and drops slide down the glass. The clock is a flip clock whose cards turn with the minute, or (*Theme → Clock style*) glass: clock, weather and date on cards that catch the light of the sun or the moon, frosted or transparent. *Sky preview* shows any weather at any hour.
 - **Movie.** With a free [TMDB key](#the-tmdb-key), the home screen becomes a film billboard. Popular, Now Playing, Upcoming and Top Rated sit in one glass pill; the selected film's artwork fills the screen and breathes slowly; its card waits on a deck at the left, with the app it streams on among yours. Popular and Now Playing mix in what's popular and new on Netflix where you live. ← → deal the next card, and left alone the deck deals one by itself every 15 seconds. OK opens the film in its app, or plays the trailer on YouTube when it isn't streaming yet. A story TMDB doesn't have in your language is translated; in Indonesian the titles stay in English, as the films are known. The screensaver shows the same films, labeled by category.
 - **Lite.** For TVs with little memory (the 1 GB sets). An aurora drawn once, the clock as text, the shelf as flat glass, and a screensaver that is the clock on the dimmed aurora, redrawn once a minute. Nothing is loaded for a sky or films, nothing moves on its own, and the home screen sits at 0% CPU.
 
@@ -35,6 +40,7 @@ Modified by xACTDx · English and Bahasa Indonesia
 ### In your hand
 
 - **Settings as a frosted-glass drawer.** It slides in from the right over the home screen, which stays where it is behind the glass. → opens a section, ← goes back. Home Screen, Screensaver, Appearance, Theme, Widgets, Shelf, Remote Buttons, TV Status, About, TV Settings.
+- **Try a look before you keep it.** On the Theme page every choice shows right away on the home screen behind the drawer. Going back asks whether to apply it or discard it.
 - **TV Status.** Memory with Weatherglass's own share, storage, how long the TV has been on, the network signal, the TV's CPU; and the care actions for when the TV feels slow: free memory, clear caches, restart the home screen, reboot.
 - **A control page on your Wi‑Fi.** The TV serves its own page at `http://<the TV's address>:8765`: a remote shaped like the TV's, with haptic taps on Android phones; the TV's status; one-tap app launches; the same care actions. Nothing goes through the internet. See [The control page](#the-control-page).
 
@@ -49,29 +55,37 @@ Everything else is Free My TV's work.
 
 ## Screenshots
 
-<sub>On a TCL Google TV, as it looks on the TV.</sub>
+<table>
+<tr>
+<td width="50%"><img src=".github/screens/scenery-ink-golden.webp" alt="Ink mountains in the late afternoon: a low orange sun, brushed peaks, mist and birds"><br><sub><b>Ink mountains,</b> golden hour.</sub></td>
+<td width="50%"><img src=".github/screens/scenery-ink-night.webp" alt="Ink mountains at night with a full moon and stars"><br><sub><b>Ink mountains,</b> night.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src=".github/screens/scenery-terraces-morning.webp" alt="Green rice terraces in the morning under white clouds"><br><sub><b>Rice terraces,</b> morning.</sub></td>
+<td width="50%"><img src=".github/screens/scenery-terraces-sunset.webp" alt="Rice terraces at sunset under a purple and orange sky"><br><sub><b>Rice terraces,</b> sunset.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src=".github/screens/scenery-forest-mist.webp" alt="A pine forest in drifting mist under a cloudy sky"><br><sub><b>Pine forest,</b> a cloudy morning.</sub></td>
+<td width="50%"><img src=".github/screens/scenery-forest-rain.webp" alt="The pine forest in the rain, with drops sliding down the glass"><br><sub><b>Pine forest,</b> in the rain.</sub></td>
+</tr>
+</table>
 
-<p align="center"><img src=".github/screens/live-golden-hour.webp" width="760" alt="Weatherglass TV, Live wallpaper in the late afternoon: a low orange sun over ink mountains, glass clock, weather and date widgets, rates and the shelf"><br><sub><b>Live wallpaper,</b> late afternoon: the sun low over the ink mountains, your apps on the glass shelf.</sub></p>
+<sub>The live wallpaper's sceneries, drawn by the app's own code, without the clock and the shelf. Below, the rest of the app on a TCL Google TV, in version 1.1.</sub>
 
 <table>
 <tr>
-<td width="50%"><img src=".github/screens/live-sunset.webp" alt="Live wallpaper in light mode with a red sun high in a cream sky"><br><sub><b>Light.</b> The sky follows your city's real time of day.</sub></td>
-<td width="50%"><img src=".github/screens/live-rain.webp" alt="Live wallpaper with rain falling and drops on the glass"><br><sub><b>Raining outside, raining on screen.</b> The weather is the real weather where you live.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src=".github/screens/live-night.webp" alt="Live wallpaper at night with a full moon and stars"><br><sub><b>Night.</b> Dark by itself after sunset, with the moon and stars.</sub></td>
-<td width="50%"><img src=".github/screens/settings-theme.webp" alt="The Theme section of the settings drawer: Theme, Motion, Sky preview, Light or dark, Clock widget, Glass"><br><sub><b>Theme settings.</b> Preview any sky, pick light or dark, the clock's size, frosted or clear glass.</sub></td>
-</tr>
-<tr>
+<td width="50%"><img src=".github/screens/settings-theme.webp" alt="The Theme section of the settings drawer: Theme, Motion, Sky preview, Light or dark, Clock widget, Glass"><br><sub><b>Theme settings.</b> Preview any sky, pick light or dark, the clock's size, frosted or clear glass. Since 1.2, also the scenery and the clock's style.</sub></td>
 <td width="50%"><img src=".github/screens/movie-popular.webp" alt="Movie theme: Spider-Man: Brand New Day artwork full screen with its card on the deck"><br><sub><b>Movie.</b> The film's artwork fills the screen; its card waits on the deck. OK plays the trailer.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src=".github/screens/movie-popular-2.webp" alt="Movie theme: Clayface artwork with its card, Popular selected"><br><sub><b>Popular,</b> with what's popular on Netflix in your country mixed in. The deck deals the next film by itself.</sub></td>
-</tr>
-<tr>
 <td width="50%"><img src=".github/screens/movie-upcoming.webp" alt="Movie theme, Upcoming: an Indonesian film with a Coming soon badge and its release day"><br><sub><b>Upcoming,</b> with the release day where you live. Clock, weather and the next prayer stay in the corner.</sub></td>
-<td width="50%"><img src=".github/screens/lite.webp" alt="Lite theme: a dark aurora, the greeting, a large clock, date, weather, city and the next prayer, the shelf"><br><sub><b>Lite.</b> For TVs with 1 GB of memory: an aurora drawn once, the clock as text, nothing that moves.</sub></td>
 </tr>
 <tr>
+<td width="50%"><img src=".github/screens/lite.webp" alt="Lite theme: a dark aurora, the greeting, a large clock, date, weather, city and the next prayer, the shelf"><br><sub><b>Lite.</b> For TVs with 1 GB of memory: an aurora drawn once, the clock as text, nothing that moves.</sub></td>
 <td width="50%"><img src=".github/screens/lite-screensaver.webp" alt="Lite screensaver: the clock, date, weather and prayer on a dimmed aurora"><br><sub><b>Lite screensaver.</b> The clock drifts slowly on the dimmed aurora, once a minute.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src=".github/screens/settings-lite.webp" alt="The settings drawer over Lite: Home Screen, Screensaver, Appearance, Theme, Widgets, Shelf, Remote Buttons, TV Status, About, TV Settings"><br><sub><b>Settings,</b> in a drawer over the home screen. TV Status shows memory, storage, network and CPU.</sub></td>
 </tr>
 </table>
@@ -92,6 +106,21 @@ Works on Android TV and Google TV 9+ (Sharp, Xiaomi, Polytron, Coocaa, Sony, Phi
 
    It downloads the code, installs the tools it needs, builds the app and puts it on your TV, and asks before anything important. Swap in your TV's IP and your city.
 3. **On the TV**, open *Weatherglass TV* → *Home Screen* → *Weatherglass TV*, and accept the debugging prompt (tick *Always allow*).
+
+### The download
+
+No building, but you need a computer with adb. Good for trying it: you set everything on the TV.
+
+1. **On the TV**, do step 1 above.
+2. **On your computer**, download `WeatherglassTV.apk` from the [latest release](https://github.com/faizaldjoo/weatherglass-tv/releases/latest), then:
+   ```bash
+   adb connect 192.168.1.50:5555
+   adb install -r WeatherglassTV.apk
+   ```
+   On TCL TVs, also run the `appops` line from the manual way below.
+3. **On the TV**, open *Weatherglass TV* → *Home Screen* → *Weatherglass TV*. Then set your city (*Widgets → City*) and, for the films, your [TMDB key](#the-tmdb-key) (*Theme → TMDB key*).
+
+A later release installs over this one and keeps your settings. It doesn't install over an app you built yourself, which is signed with your own key.
 
 ### The manual way
 
@@ -150,10 +179,10 @@ You need a Samsung TV from 2017 or newer (Tizen 3+) and a computer on the same W
 
 1. **On the TV**, open **Apps** and type `1 2 3 4 5` on the remote. Turn **Developer mode** on, type your computer's IP address in **Host PC IP**, and restart the TV.
 2. **On your computer**, download [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller/releases/latest), the community's installer for Samsung TVs, open it and connect to your TV.
-3. **Install from GitHub:** type `faizaldjoo/weatherglass-tv` (once a release is published; until then, build it yourself as below). On 2023 and newer TVs it asks you to sign in to your Samsung account once, to sign the app for your TV.
+3. **Install from GitHub:** type `faizaldjoo/weatherglass-tv` (once a release has the Samsung file; until then, build it yourself as below). On 2023 and newer TVs it asks you to sign in to your Samsung account once, to sign the app for your TV.
 4. **Straight to it:** in the TV's settings, under Start Screen Options, turn on **Autorun Last App**: the TV turns on into Weatherglass TV.
 
-This build takes your city from the TV's time zone. For your exact city and the trending picks, build it with your own `config.properties` and [TMDB key](#the-tmdb-key): open the folder in Claude Code and say *"Install Weatherglass TV on my Samsung TV at 192.168.1.50. I live in Lisbon."* It sets up Samsung's tools, and on 2023 and newer TVs you sign in to your Samsung account in the browser to make the certificate. Your signed build installs with `python3 tizen/install.py 192.168.1.50`, which needs only Python: no Tizen Studio, and no Rosetta on Apple Silicon Macs.
+That build takes your city from the TV's time zone. For your exact city and the trending picks, build it with your own `config.properties` and [TMDB key](#the-tmdb-key): open the folder in Claude Code and say *"Install Weatherglass TV on my Samsung TV at 192.168.1.50. I live in Lisbon."* It sets up Samsung's tools, and on 2023 and newer TVs you sign in to your Samsung account in the browser to make the certificate. Your signed build installs with `python3 tizen/install.py 192.168.1.50`, which needs only Python: no Tizen Studio, and no Rosetta on Apple Silicon Macs.
 
 ## Settings
 
@@ -293,7 +322,7 @@ It's your code, and Claude Code finds its way around it. Try:
 
 ## How it works
 
-- **A plain Android app, no Gradle, no libraries.** [`build.sh`](build.sh) runs aapt2 → javac → d8 → zipalign → apksigner and makes a 2 MB APK.
+- **A plain Android app, no Gradle, no libraries.** [`build.sh`](build.sh) runs aapt2 → javac → d8 → zipalign → apksigner and makes an APK of about 3.5 MB.
 - **It uses the TV's own ADB, from inside the TV.** The app connects to `127.0.0.1:5555` with its own key (that's the *Allow USB debugging?* prompt) and runs the same commands you would: `cmd package set-home-activity`, `settings put secure screensaver_components`, `pm disable-user`. The only thing that listens on the network is the control page, on port 8765 of your own Wi‑Fi, and it takes nothing but its fixed list of keys and actions from a paired phone.
 - **Drawn by hand on one Canvas**, with Android 13 shaders for the frosted glass and the sky (plain fills on Android 9 to 12, with lighter shadows and no GPU layers on 9 to 11 for their older GPUs).
 - **A safety net.** A watchdog in a separate process brings back the stock home screen after three crashes in five minutes, and a boot check keeps your choice after TV updates.

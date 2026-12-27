@@ -24,3 +24,6 @@ onvif_watch.py
 
 # Art kept out of the shared project (the Voyage scenery)
 app/assets/voyage/
+
+# Files ready for a GitHub release
+/release/
