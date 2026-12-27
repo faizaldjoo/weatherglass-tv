@@ -21,3 +21,6 @@ camera-still.jpg
 *.bak
 prototype/
 onvif_watch.py
+
+# Art kept out of the shared project (the Voyage scenery)
+app/assets/voyage/

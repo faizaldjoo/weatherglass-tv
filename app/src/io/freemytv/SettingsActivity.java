@@ -1325,6 +1325,7 @@ public class SettingsActivity extends Activity {
                     : Ui.tr("Papel de parede vivo", "Live wallpaper");
             String scene = Prefs.scene();
             v[SCENE_ROW] = scene.equals("terraces") ? Ui.tr("Terraços de arroz", "Rice terraces") : scene.equals("forest") ? Ui.tr("Floresta de pinheiros", "Pine forest")
+                    : scene.equals("voyage") ? Prefs.voyageTitle()
                     : Ui.tr("Montanhas a nanquim", "Ink mountains");
             v[STYLE_ROW] = Prefs.flipClock() ? Ui.tr("Cartões que viram", "Flip clock") : Ui.tr("Vidro", "Glass");
             v[MOTION_ROW] = onOff(Prefs.wallpaperMotion());
@@ -1431,9 +1432,9 @@ public class SettingsActivity extends Activity {
                     break;
                 }
                 case SCENE_ROW: {
-                    int at = java.util.Arrays.asList(Prefs.SCENES).indexOf(Prefs.scene());
-                    int n = Prefs.SCENES.length;
-                    Prefs.setScene(Prefs.SCENES[(Math.max(0, at) + dir + n) % n]);
+                    int at = java.util.Arrays.asList(Prefs.scenes()).indexOf(Prefs.scene());
+                    int n = Prefs.scenes().length;
+                    Prefs.setScene(Prefs.scenes()[(Math.max(0, at) + dir + n) % n]);
                     break;
                 }
                 case STYLE_ROW: Prefs.setFlipClock(!Prefs.flipClock()); break;

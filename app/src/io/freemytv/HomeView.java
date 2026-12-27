@@ -1595,7 +1595,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float total = spacing * (n - 1);
         for (int i = 0; i < n; i++) total += q.glyphs[i] + gap + q.widths[i];
         float x = right - total;
-        if (clock && Prefs.art() != Prefs.INK) {   // the fields' lines and the trees run through the numbers: they sit on a chip of glass
+        if (clock && Prefs.liveScene()) {   // the scene's lines and trees run through the numbers: they sit on a chip of glass
             tmp.set(x - 24 * k, base - cap - 15 * k, right + 24 * k, base + 15 * k);
             glassChip(c, tmp, tmp.height() / 2);
         }
@@ -1609,7 +1609,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         text.setColor(textColor);
         String stale = HomeData.staleness(data.pricesAt, HomeData.pricesEvery());
         if (stale.isEmpty()) return;
-        c.drawText(stale, right - total - (clock && Prefs.art() != Prefs.INK ? 40 : 24) * k, base, staleQuote);
+        c.drawText(stale, right - total - (clock && Prefs.liveScene() ? 40 : 24) * k, base, staleQuote);
     }
 
     private void drawTiles(Canvas c) {

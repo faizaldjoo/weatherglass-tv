@@ -189,6 +189,11 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
   the key to the TV. Sony ships its own Apple TV build, `com.apple.atve.sony.appletv`.
   Xiaomi projectors made by Formovie (Fengmi; L1, MediaTek, Google TV 14 tested) send the same `KEYCODE_STEM_1` for
   Netflix (`RemoteKeys.STEM_NETFLIX`); their YouTube button goes to MediaTek's `GlobalKeyReceiver` and stays with the system.
+- The *Ink mountains*: `InkSky` draws the sky, `Peaks` the art (`app/assets/ink`: five depths of brushed peaks, stored as how
+  much ink there is, and three wisps of mist), colored as it is drawn; 12 MB in memory at 720p. `Layers` loads the images of
+  a scene (this one and *Voyage*) on a worker thread.
+- *Voyage* is a private scenery: its art and name (`app/assets/voyage`, `title.txt`) belong to someone else and are ignored by
+  git. Never commit or publish them, or an APK that has them. Without that folder the scenery isn't offered.
 - The *Rice terraces* scenery: `InkSky` draws its sky and rain, `Terraces` its art (`app/assets/terraces`), daylight images tinted
   as they are drawn. They load at the screen's own size, no smaller (a 720p UI showed it): about 14 MB in memory at 1080p, 9 MB at 720p.
 - The *Pine forest* scenery: `InkSky.drawForest` with `Forest`'s art (`app/assets/forest`): the same valley clear and in mist, four

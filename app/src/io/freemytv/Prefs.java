@@ -165,19 +165,39 @@ final class Prefs {
     static String wallpaper() {
         String v = sp().getString("wallpaper", Config.WEATHER_SKY ? "ink" : "photos");
         // "lite": the theme for TVs with little memory (an aurora drawn once, text, the shelf; no sky, no films)
-        return v.equals("photos") || v.equals("terraces") || v.equals("forest") ? v : v.equals("lite") ? "lite" : "ink";   // the weather sky became the ink mountains
+        return v.equals("photos") || v.equals("terraces") || v.equals("forest") || v.equals("voyage") && voyage() ? v : v.equals("lite") ? "lite" : "ink";   // the weather sky became the ink mountains
     }
 
-    static final String[] SCENES = {"ink", "terraces", "forest"};
-    static final int INK = 0, TERRACES = 1, FOREST = 2;
+    static String[] scenes() {
+        return voyage() ? new String[] {"ink", "terraces", "forest", "voyage"} : new String[] {"ink", "terraces", "forest"};
+    }
+    static final int INK = 0, TERRACES = 1, FOREST = 2, VOYAGE = 3;
 
-    /** The background's artwork: the rice terraces, the pine forest, or none (INK, also for the other themes). */
+    private static String voyageTitle;   // "": this build doesn't have it
+
+    /** The private scenery's name (assets/voyage/title.txt), "" in a build without its art. */
+    static String voyageTitle() {
+        if (voyageTitle == null) {
+            String name = "";
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(assets().open("voyage/title.txt"), "UTF-8"))) {
+                String line = in.readLine();
+                if (line != null) name = line.trim();
+            } catch (java.io.IOException e) {
+                // the shared project's build
+            }
+            voyageTitle = name;
+        }
+        return voyageTitle;
+    }
+    private static boolean voyage() { return !voyageTitle().isEmpty(); }
+
+    /** The background's artwork: the rice terraces, the pine forest, Voyage, or the ink (also for the other themes). */
     static int art() {
         String v = wallpaper();
-        return v.equals("terraces") ? TERRACES : v.equals("forest") ? FOREST : INK;
+        return v.equals("terraces") ? TERRACES : v.equals("forest") ? FOREST : v.equals("voyage") ? VOYAGE : INK;
     }
 
-    /** A live scene is the background: the ink mountains, the rice terraces or the pine forest (InkSky draws them). */
+    /** A live scene is the background: the ink mountains or one of the others (InkSky draws them). */
     static boolean liveScene() { return wallpaper().equals("ink") || art() != INK; }
 
     static android.content.res.AssetManager assets() { return app.getAssets(); }
@@ -192,7 +212,7 @@ final class Prefs {
     /** The live wallpaper's scenery; remembered while another theme is on. */
     static String scene() {
         String v = liveScene() ? wallpaper() : sp().getString("scene", "ink");
-        return v.equals("terraces") || v.equals("forest") ? v : "ink";
+        return v.equals("terraces") || v.equals("forest") || v.equals("voyage") && voyage() ? v : "ink";
     }
     static void setScene(String v) {
         put("scene", v);

@@ -104,7 +104,8 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     private final WeatherSky inkHelper = new WeatherSky();
     private final InkSky ink = new InkSky(inkHelper);
     private Paint iWave, iDate, iClock, iLine, iSmall, iLabel, iName, iPName, iPNameOn, iPTime, iPTimeOn, iScrim, iBox;
-    private RadialGradient[] scrimDark, scrimLight, scrimFields, scrimTrees;
+    private RadialGradient[] scrimDark, scrimLight, scrimTrees, scrimSea;
+    private static final float[][] SCRIMS = {{330, 250, 640}, {1620, 980, 640}, {400, 990, 680}}, SEA_SCRIMS = {{330, 250, 700}, {1620, 980, 640}, {480, 1010, 860}};
     private final long[] prayerAt = new long[5];
     private final String[] prayerText = new String[5];
     private int prayerNext = -1;
@@ -255,18 +256,18 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         iPTimeOn = Ui.numbers(Ui.semibold, 40 * k, 0xFFFFFFFF);
         iScrim = new Paint(Paint.ANTI_ALIAS_FLAG);
         iBox = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float[][] at = {{330, 250, 640}, {1620, 980, 640}, {400, 990, 680}};
-        int[] strength = {0x47, 0x6B, 0x5C}, fields = {0x80, 0xB8, 0xB8};   // the terraces' lines need a stronger wash by day
-        int[] trees = {0xA0, 0x8C, 0x8C};   // and white text on the forest's bright mist, a darker one
+        float[][] at = SCRIMS, sea = SEA_SCRIMS;
+        int[] strength = {0x47, 0x6B, 0x5C}, fields = {0x80, 0xB8, 0xB8};   // the brushed mountains and the terraces' lines need a stronger wash by day
+        int[] trees = {0xA0, 0x8C, 0x8C}, waves = {0x9E, 0xB2, 0xDB};   // and white text on the forest's bright mist, a darker one
         scrimDark = new RadialGradient[3];
         scrimLight = new RadialGradient[3];
-        scrimFields = new RadialGradient[3];
         scrimTrees = new RadialGradient[3];
+        scrimSea = new RadialGradient[3];
         for (int i = 0; i < 3; i++) {
             scrimDark[i] = new RadialGradient(at[i][0] * k, at[i][1] * k, at[i][2] * k, strength[i] << 24, 0, Shader.TileMode.CLAMP);
             scrimTrees[i] = new RadialGradient(at[i][0] * k, at[i][1] * k, at[i][2] * k, trees[i] << 24 | 0x0A1A18, 0x000A1A18, Shader.TileMode.CLAMP);
-            scrimLight[i] = new RadialGradient(at[i][0] * k, at[i][1] * k, at[i][2] * k, strength[i] << 24 | 0xFFFAF0, 0x00FFFAF0, Shader.TileMode.CLAMP);
-            scrimFields[i] = new RadialGradient(at[i][0] * k, at[i][1] * k, at[i][2] * k, fields[i] << 24 | 0xFFFAF0, 0x00FFFAF0, Shader.TileMode.CLAMP);
+            scrimSea[i] = new RadialGradient(sea[i][0] * k, sea[i][1] * k, sea[i][2] * k, waves[i] << 24 | 0x06162A, 0x0006162A, Shader.TileMode.CLAMP);
+            scrimLight[i] = new RadialGradient(at[i][0] * k, at[i][1] * k, at[i][2] * k, fields[i] << 24 | 0xFFFAF0, 0x00FFFAF0, Shader.TileMode.CLAMP);
         }
         scene.setSize(w, h);
         content.setPosition(0, 0, w, h);
@@ -870,7 +871,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     // MARK: - Ink mountains
 
     private static boolean inkMode() {
-        return Prefs.liveScene();   // the rice terraces and the pine forest too
+        return Prefs.liveScene();   // the ink mountains, or another scene
     }
 
     // MARK: - Lite: the home screen's aurora dimmed, the clock, the date, the weather and the next prayer, once a minute
@@ -994,11 +995,11 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         ink.draw(c, code, hour, up, par, motion);
         c.restore();
 
-        boolean trees = Prefs.art() == Prefs.FOREST;   // dark at any hour: always white text
+        boolean sea = Prefs.art() == Prefs.VOYAGE, trees = sea || Prefs.art() == Prefs.FOREST;   // dark at any hour: always white text
         boolean dark = trees || InkSky.night(hour) >= 0.5f || kind == WeatherSky.STORM;
         int fg = dark ? 0xFFFFFFFF : 0xFF0B1626, dim = dark ? 0xE0FFFFFF : 0xE615263C;
-        RadialGradient[] scrims = trees ? scrimTrees : dark ? scrimDark : Prefs.art() == Prefs.TERRACES ? scrimFields : scrimLight;
-        float[][] at = {{330, 250, 640}, {1620, 980, 640}, {400, 990, 680}};
+        RadialGradient[] scrims = sea ? scrimSea : trees ? scrimTrees : dark ? scrimDark : scrimLight;
+        float[][] at = sea ? SEA_SCRIMS : SCRIMS;
         for (int i = 0; i < 3; i++) {
             iScrim.setShader(scrims[i]);
             c.drawCircle(at[i][0] * k, at[i][1] * k, at[i][2] * k, iScrim);
