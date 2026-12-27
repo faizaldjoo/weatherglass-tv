@@ -2,11 +2,14 @@ package io.freemytv;
 
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
+import android.os.Build;
 
 import java.util.Random;
 
@@ -14,7 +17,8 @@ import java.util.Random;
  * The rain over the live scenes, far to near: soft curtains drifting in the distance, streaks at three depths, ripples and
  * splashes where the scene has water or ground, and the drops on the glass in front. A drop lands, grows a little and dries
  * up; the big ones slide down by fits and starts, leave a wet trail and wipe what is in their way. Everything comes from the
- * time alone (nothing is stored between frames), stamped from four small images (assets/rain) with no allocation.
+ * time alone (nothing is stored between frames), stamped from four small images (assets/rain) with no allocation. The stamps
+ * go to the GPU in batches, one drawing call for hundreds: one by one, a storm took a small TV too long.
  */
 final class Rain {
     static final int DRIZZLE = 0, RAIN = 1, STORM = 2;
@@ -39,9 +43,30 @@ final class Rain {
     private static final int[] ON_GLASS = {90, 165, 230}, RUNNING = {1, 4, 6};
     private static final float TOP = -120, SPAN = 1080 + 700, WET = 460;   // a running drop's way down, and its trail's length
 
-    private final Layers art = new Layers("rain", new String[] {"drops", "trail", "marks", "curtain"}, new float[] {1, 1, 1, 4}, 2);
+    private final Layers art = new Layers("rain", new String[] {"drops", "trail", "marks", "curtain"}, new float[] {1, 1, 1, 4}, 1);
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Rect src = new Rect();
+
+    // The batch being gathered: four corners for each stamp
+    private static final int ROOM = 360;
+    private static final boolean BATCHES = Build.VERSION.SDK_INT >= 29;   // Android 9's GPU canvas can't draw vertices
+    private static final short[] CORNERS = new short[ROOM * 6];
+    static {
+        for (int i = 0; i < ROOM; i++) {
+            int v = i * 4, o = i * 6;
+            CORNERS[o] = (short) v;
+            CORNERS[o + 1] = CORNERS[o + 4] = (short) (v + 1);
+            CORNERS[o + 2] = CORNERS[o + 3] = (short) (v + 2);
+            CORNERS[o + 5] = (short) (v + 3);
+        }
+    }
+    private final float[] at = new float[ROOM * 8], from = new float[ROOM * 8];
+    private final int[] colors = new int[ROOM * 4];
+    private final Paint batch = new Paint(Paint.FILTER_BITMAP_FLAG), one = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private Bitmap sheet;              // the image the batch is cut from
+    private int gathered, oneColor;
+    private final Bitmap[] shaded = new Bitmap[MARKS + 1];
+    private final BitmapShader[] shaders = new BitmapShader[MARKS + 1];
     private final RectF dst = new RectF();
     private final float[] size = new float[GLASS], life = new float[GLASS], phase = new float[GLASS];
     private final float[] runX = new float[RUNNERS], runY = new float[RUNNERS], runR = new float[RUNNERS], runBend = new float[RUNNERS];
@@ -65,7 +90,59 @@ final class Rain {
         }
     }
 
-    void release() { art.release(); }
+    void release() {
+        art.release();
+        batch.setShader(null);
+        sheet = null;
+        for (int i = 0; i < shaded.length; i++) {
+            shaded[i] = null;
+            shaders[i] = null;
+        }
+    }
+
+    /** Starts a batch cut from image `i`. */
+    private void begin(Canvas c, int i) {
+        sheet = art.get(i, c);
+        gathered = 0;
+        if (!BATCHES) return;
+        if (shaded[i] != sheet) {   // just loaded, or on its way to or from the frosted glass
+            shaded[i] = sheet;
+            shaders[i] = new BitmapShader(sheet, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        }
+        batch.setShader(shaders[i]);
+    }
+
+    /** One stamp: this part of the image (its own px) into `dst`, times `color`. */
+    private void add(Canvas c, float left, float top, float right, float bottom, int color) {
+        if (color >>> 24 == 0) return;
+        if (!BATCHES) {
+            src.set(Math.round(left), Math.round(top), Math.round(right), Math.round(bottom));
+            if (one.getColorFilter() == null || (color | 0xFF000000) != oneColor) {
+                oneColor = color | 0xFF000000;
+                one.setColorFilter(Layers.ramp(0xFF000000, oneColor));
+            }
+            one.setAlpha(color >>> 24);
+            c.drawBitmap(sheet, src, dst, one);
+            return;
+        }
+        if (gathered == ROOM) end(c);
+        int o = gathered * 8, v = gathered * 4;
+        at[o] = at[o + 4] = dst.left;
+        at[o + 2] = at[o + 6] = dst.right;
+        at[o + 1] = at[o + 3] = dst.top;
+        at[o + 5] = at[o + 7] = dst.bottom;
+        from[o] = from[o + 4] = left;
+        from[o + 2] = from[o + 6] = right;
+        from[o + 1] = from[o + 3] = top;
+        from[o + 5] = from[o + 7] = bottom;
+        colors[v] = colors[v + 1] = colors[v + 2] = colors[v + 3] = color;
+        gathered++;
+    }
+
+    private void end(Canvas c) {
+        if (gathered > 0) c.drawVertices(Canvas.VertexMode.TRIANGLES, gathered * 8, at, 0, from, 0, colors, 0, CORNERS, 0, gathered * 6, batch);
+        gathered = 0;
+    }
 
     /** `ground`: the scenery (Prefs.INK…), for where the rain lands. `sky` and `land`: the look's colors, for the light in the water. */
     void draw(Canvas c, AssetManager assets, int level, int ground, int sky, int land, float night, float t, float parallax, int w, int h, float k,
@@ -85,9 +162,7 @@ final class Rain {
             tintOf = light;
             tint = Layers.ramp(0xFF000000, light);
         }
-        paint.setColorFilter(tint);
-        drawGlass(c, level, shown, t, -parallax * 21, k);
-        paint.setColorFilter(null);
+        drawGlass(c, level, light, shown, t, -parallax * 21, k);
     }
 
     private static float lum(int color) {
@@ -119,9 +194,8 @@ final class Rain {
     }
 
     private void drawStreaks(Canvas c, int level, int color, float strength, float t, float parallax, int w, int h, float k) {
-        Bitmap b = art.get(MARKS, c);
-        float f = b.getWidth() / (float) MARKS_W;
-        src.set(0, 0, Math.round(16 * f), Math.round(160 * f));
+        begin(c, MARKS);
+        float f = sheet.getWidth() / (float) MARKS_W;
         // The whole fall leans with the wind, which comes in gusts: the canvas turns, so every streak stays an upright stamp
         float gust = (float) (Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.91 + 1) * 0.4);
         c.save();
@@ -134,19 +208,19 @@ final class Rain {
                 int fall = (int) way;   // each fall somewhere else
                 float y = (float) (way - fall) * reach - 300, x = hash(id, fall + 10) * wide - 220 - parallax * (40 + 50 * d);
                 float s = 0.75f + 0.5f * hash(id, 3), len = LENGTH[d] * s, half = WIDTH[d] * s / 2;
-                paint.setColor(Ui.alpha(color | 0xFF000000, strength * SEEN[d] * (0.55f + 0.45f * hash(id, 4))));
                 dst.set((x - half) * k, (y - len) * k, (x + half) * k, y * k);
-                c.drawBitmap(b, src, dst, paint);
+                add(c, 0, 0, 16 * f, 160 * f, Ui.alpha(color | 0xFF000000, strength * SEEN[d] * (0.55f + 0.45f * hash(id, 4))));
             }
         }
+        end(c);
         c.restore();
     }
 
     /** Ripples on the water and small splashes on the ground, each a moment long, somewhere else every time. */
     private void drawLandings(Canvas c, int level, float[][] places, int color, float strength, float t, float parallax, float k) {
         if (places.length == 0) return;
-        Bitmap b = art.get(MARKS, c);
-        float f = b.getWidth() / (float) MARKS_W;
+        begin(c, MARKS);
+        float f = sheet.getWidth() / (float) MARKS_W;
         for (int i = 0; i < LANDINGS[level]; i++) {
             float[] p = places[i % places.length];
             boolean ripple = p[5] == 1;
@@ -157,20 +231,18 @@ final class Rain {
             float near = Ui.clamp((y - 540) / 540);   // farther up the picture is farther away
             if (ripple) {
                 float half = (9 + 21 * near) * (0.25f + 0.75f * (float) Math.sqrt(u));
-                src.set(Math.round(24 * f), 0, Math.round(104 * f), Math.round(36 * f));
-                paint.setColor(Ui.alpha(color | 0xFF000000, strength * 0.75f * (1 - u) * smooth(0, 0.08f, u)));
                 dst.set((x - half) * k, (y - half * 0.4f) * k, (x + half) * k, (y + half * 0.4f) * k);
+                add(c, 24 * f, 0, 104 * f, 36 * f, Ui.alpha(color | 0xFF000000, strength * 0.75f * (1 - u) * smooth(0, 0.08f, u)));
             } else {
                 float half = 9 + 9 * near, up = half * 1.5f * (0.35f + 0.65f * (float) Math.sin(Math.min(1, u * 1.6f) * Math.PI / 2));
-                src.set(Math.round(24 * f), Math.round(88 * f), Math.round(104 * f), Math.round(152 * f));
-                paint.setColor(Ui.alpha(color | 0xFF000000, strength * 0.7f * (1 - u)));
                 dst.set((x - half) * k, (y - up) * k, (x + half) * k, y * k);
+                add(c, 24 * f, 88 * f, 104 * f, 152 * f, Ui.alpha(color | 0xFF000000, strength * 0.7f * (1 - u)));
             }
-            c.drawBitmap(b, src, dst, paint);
         }
+        end(c);
     }
 
-    private void drawGlass(Canvas c, int level, float shown, float t, float shift, float k) {
+    private void drawGlass(Canvas c, int level, int light, float shown, float t, float shift, float k) {
         int running = RUNNING[level];
         for (int i = 0; i < running; i++) {
             double way = t * runSpeed[i] / SPAN + runPhase[i];
@@ -183,8 +255,8 @@ final class Rain {
             runBend[i] = hash(i, turn + 80) * 6;
             runR[i] = runSize[i] * (0.85f + 0.3f * hash(i, turn + 120));
         }
-        Bitmap b = art.get(DROPS, c);
-        float f = b.getWidth() / (float) ATLAS_W;
+        begin(c, DROPS);
+        float f = sheet.getWidth() / (float) ATLAS_W;
         for (int i = 0; i < ON_GLASS[level]; i++) {
             double way = t / life[i] + phase[i];
             int turn = (int) way;
@@ -197,9 +269,11 @@ final class Rain {
                 r *= smooth(WET * 0.55f, WET + 200, behind);
             }
             if (r < 0.9f || seen < 0.02f) continue;
-            stamp(c, b, f, size[i] >= 6 ? 1 + i % 7 : -1 - i % 16, x + shift, y, r, 1, shown * seen, k);
+            stamp(c, f, size[i] >= 6 ? 1 + i % 7 : -1 - i % 16, x + shift, y, r, 1, light, shown * seen, k);
         }
+        end(c);
         Bitmap wet = art.get(TRAIL, c);
+        paint.setColorFilter(tint);
         for (int i = 0; i < running; i++) {
             float r = runR[i], y = runY[i], top = Math.max(TOP - 60, y - WET);
             // The trail, bent along the way it came
@@ -211,15 +285,21 @@ final class Rain {
             }
             paint.setColor(Ui.alpha(0xFF000000, shown * 0.75f));
             c.drawBitmapMesh(wet, 1, STEPS, mesh, 0, null, 0, paint);
+        }
+        paint.setColorFilter(null);
+        begin(c, DROPS);
+        for (int i = 0; i < running; i++) {
+            float r = runR[i], y = runY[i], top = Math.max(TOP - 60, y - WET);
             // Beads it left behind: they stay where they are and shrink
             for (int n = (int) Math.ceil(top / 38); n * 38 < y - r * 2.2f; n++) {
                 float yy = n * 38 + 16 * hash(n, i + 7), old = (y - yy) / WET, br = (1.6f + 3.2f * hash(n, i + 9)) * (1 - 0.7f * old);
                 if (hash(n, i + 11) < 0.35f || old > 1 || old < 0) continue;
-                stamp(c, b, f, -1 - (n & 15), track(i, yy) + shift + (hash(n, i + 13) - 0.5f) * r * 0.7f, yy, br, 1, shown * (1 - old * old), k);
+                stamp(c, f, -1 - (n & 15), track(i, yy) + shift + (hash(n, i + 13) - 0.5f) * r * 0.7f, yy, br, 1, light, shown * (1 - old * old), k);
             }
             float fast = 1 + (float) Math.cos((runY[i] - TOP) / SPAN * 2 * Math.PI * 6);
-            stamp(c, b, f, 0, track(i, y) + shift, y, r, 1.02f + 0.13f * fast, shown, k);
+            stamp(c, f, 0, track(i, y) + shift, y, r, 1.02f + 0.13f * fast, light, shown, k);
         }
+        end(c);
     }
 
     /** Where a running drop passes at a height: down, but never straight. */
@@ -228,12 +308,10 @@ final class Rain {
     }
 
     /** One drop: `cell` 0 to 7 a big one, -1 to -16 a small one. */
-    private void stamp(Canvas c, Bitmap b, float f, int cell, float x, float y, float r, float tall, float seen, float k) {
+    private void stamp(Canvas c, float f, int cell, float x, float y, float r, float tall, int light, float seen, float k) {
         float cw = cell >= 0 ? BIG_W : SMALL, ch = cell >= 0 ? BIG_H : SMALL, left = cell >= 0 ? cell * BIG_W : (-1 - cell) * SMALL, top = cell >= 0 ? 0 : BIG_H;
         float s = r / (cell >= 0 ? BIG_R : SMALL_R) / 2;
-        src.set(Math.round(left * f), Math.round(top * f), Math.round((left + cw) * f), Math.round((top + ch) * f));
-        paint.setColor(Ui.alpha(0xFF000000, seen));
         dst.set((x - cw * s) * k, (y - ch * s * tall) * k, (x + cw * s) * k, (y + ch * s * tall) * k);
-        c.drawBitmap(b, src, dst, paint);
+        add(c, left * f, top * f, (left + cw) * f, (top + ch) * f, Ui.alpha(light, seen));
     }
 }

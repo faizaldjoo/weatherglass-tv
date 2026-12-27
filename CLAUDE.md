@@ -201,6 +201,7 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
   see-through where there is fog, so it takes the sky's color. Fade a set as a whole, never depth by depth: the hidden edges show.
 - The rain (`Rain`, art in `app/assets/rain`) is drawn over every scenery from the time alone: curtains, streaks at three depths,
   ripples and splashes where a scene has water or ground (`PADDIES`, `SHORE`), drops on the glass. Its images (0.5 MB) load only while it rains.
+  Its hundreds of stamps go out in a few `drawVertices` batches (Android 9 can't: one by one there); add new ones through `add`, never `drawBitmap`.
 - The sceneries' images are `SceneImage`s: the pixels only on the GPU, plus a sixteenth of them for the frosted glass, which is painted
   off screen (a hardware bitmap can't be drawn there). Load new art through it (or `Layers`), or it is in memory twice.
 - *Theme* in Settings is tried on live: `Prefs.startTrial` keeps its choices in memory (`LOOK`), the home screen stays alive behind the
