@@ -47,7 +47,7 @@ Modified by xACTDx · English and Bahasa Indonesia
 ### Under the hood
 
 - **No ads.** No sponsored rows, banners or autoplaying promos. Not one.
-- **Fast.** 60 fps, drawn by hand on one Canvas, on the TV's own chip. The home screen uses a fraction of the stock launcher's memory, and Lite a fraction of that.
+- **Fast.** Up to 60 fps, drawn by hand on one Canvas, on the TV's own chip. On Full HD sets with Android 10 and 11 the wallpaper itself is drawn at 720p, which keeps moving around smooth; the clock, the text and the shelf stay in Full HD. The home screen uses a fraction of the stock launcher's memory, and Lite a fraction of that.
 - **Light by day, dark by night,** following your city's real sunset.
 - **Safe.** No root. Nothing is uninstalled. One button brings back the factory home screen, and if the new one ever crashes three times in five minutes, it brings itself back.
 
@@ -96,7 +96,7 @@ Everything else is Free My TV's work.
 
 About ten minutes. You need a Google TV or Android TV (Android 9 or newer) and a computer on the same Wi-Fi.
 
-Works on Android TV and Google TV 9+ (Sharp, Xiaomi, Polytron, Coocaa, Sony, Philips…). Tested on **TCL**, **Hisense** and **Toshiba** TVs, from 1 GB to 2 GB of memory.
+Works on Android TV and Google TV 9+ (Sharp, Xiaomi, Polytron, Coocaa, Sony, Philips…). Tested on **TCL**, **Hisense** and **Toshiba** TVs and an **Akari** TV box, from 1 GB to 2 GB of memory.
 
 ### The easy way: an AI assistant
 
