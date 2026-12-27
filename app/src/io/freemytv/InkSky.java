@@ -27,12 +27,13 @@ import java.util.Random;
  * with the day's real sunrise and sunset (canonical()).
  *
  * The "Rice terraces" wallpaper is drawn here too: the same sky, sun, stars, rain and hours, with its own colors, the
- * sun's own path and the art of Terraces in place of the mountains and clouds.
+ * sun's own path and the art of Terraces in place of the mountains and clouds. So is the "Pine forest" (Forest).
  */
 final class InkSky {
     private static final int CLEAR = 0, PARTLY = 1, CLOUDY = 2, RAIN = 3, STORM = 4, FOG = 5;
     private static final float FAR = 28, MID = 80, NEAR = 140;   // parallax travel (px at 1920) of each depth
     static final float SUNRISE = 5.75f, SUNSET = 17.7f;
+    private static final float GLOW = 6;   // the forest's sun: how far its glow reaches (times its radius)
 
     // Each weather by day and by night: sky top, sky bottom, far ridges, near ridges.
     private static final int[][] DAY = {
@@ -104,7 +105,7 @@ final class InkSky {
     private int w, h;
     private float k = 1;
     private final Look look = new Look();
-    private static final Look scratch = new Look();   // night(), on the main thread
+    private static final Look scratch = new Look(), scratchClear = new Look();   // night(), on the main thread
     private static final float[] DEPTH = {FAR, MID, NEAR};
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Paint rainNear = new Paint(Paint.ANTI_ALIAS_FLAG), rainFar = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -134,9 +135,10 @@ final class InkSky {
     }
     private Art art, fading;
     private final Terraces terraces = new Terraces();
-    private boolean scene;      // the last frame drew the rice terraces
-    boolean whole;              // draw the terraces complete, without their fade in
-    Runnable onArt;             // the terraces' images have loaded (called on their thread): draw again
+    private final Forest forest = new Forest();
+    private int scene;          // what the last frame drew: Prefs.INK, TERRACES or FOREST
+    boolean whole;              // draw the terraces or the forest complete, without their fade in
+    Runnable onArt;             // their images have loaded (called on their thread): draw again
     private long fadeAt;
     private final Object lock = new Object();
     private Art ready;                              // guarded by lock
@@ -182,6 +184,7 @@ final class InkSky {
         k = w / 1920f;
         shaderKey = -1;
         terraces.release();
+        forest.release();
         if (art != null) art.recycle();
         if (fading != null) fading.recycle();
         art = fading = null;
@@ -208,6 +211,7 @@ final class InkSky {
     /** Frees the mountains and clouds (the home screen going away, e.g. for the screensaver); drawn again when needed. */
     void release() {
         terraces.release();
+        forest.release();
         if (art != null) art.recycle();
         if (fading != null) fading.recycle();
         art = fading = null;
@@ -231,18 +235,16 @@ final class InkSky {
 
     /** How much night (0 by day, 1 at night) at this hour of the fixed day. */
     static float night(float hour) {
-        time(hour, scratch, false);
+        time(hour, scratch, COLORS, VALUES);
         return scratch.night;
     }
 
     /** The clear sky at an hour, eased between the keyframes. */
-    private static void time(float hour, Look out, boolean terraces) {
+    private static void time(float hour, Look out, int[][] colors, float[][] values) {
         hour = ((hour % 24) + 24) % 24;
         int i = 0;
         while (HOURS[i + 1] <= hour) i++;
         float t = (hour - HOURS[i]) / (HOURS[i + 1] - HOURS[i]), e = t * t * (3 - 2 * t);
-        int[][] colors = terraces ? Terraces.COLORS : COLORS;
-        float[][] values = terraces ? Terraces.VALUES : VALUES;
         int[] a = colors[i], b = colors[i + 1];
         float[] va = values[i], vb = values[i + 1];
         out.sky0 = blend(a[0], b[0], e);
@@ -269,7 +271,7 @@ final class InkSky {
 
     /** The look for a weather (WeatherSky kind) at an hour: the time's sky, tinted toward that weather. */
     private static void look(int kind, float hour, Look out) {
-        time(hour, out, false);
+        time(hour, out, COLORS, VALUES);
         float n = out.night, s = TINT[kind];
         int[] d = DAY[kind], q = NIGHT[kind];
         out.sky0 = blend(out.sky0, blend(d[0], q[0], n), s);
@@ -289,7 +291,7 @@ final class InkSky {
 
     /** The same for the rice terraces: `far` is the light on the art, `near` the light on the clouds, `mist` the haze. */
     private static void terracesLook(int kind, float hour, Look out) {
-        time(hour, out, true);
+        time(hour, out, Terraces.COLORS, Terraces.VALUES);
         float n = out.night, s = Terraces.TINT[kind];
         int[] d = Terraces.DAY[kind], q = Terraces.NIGHT[kind];
         out.sky0 = blend(out.sky0, blend(d[0], q[0], n), s);
@@ -303,16 +305,54 @@ final class InkSky {
         out.mist = Math.max(out.mist, Terraces.HAZE[kind] * (1 - 0.5f * n));
     }
 
+    /** The same for the pine forest: `far` is the light on the trees, `mist` the mist between them. On the main thread. */
+    private static void forestLook(int kind, float hour, Look out) {
+        float clear = Forest.clearness(kind, hour);
+        time(hour, out, Forest.MISTY, Forest.MISTY_VALUES);
+        if (clear > 0) {
+            Look b = scratchClear;
+            time(hour, b, Forest.CLEAR, Forest.CLEAR_VALUES);
+            out.sky0 = blend(out.sky0, b.sky0, clear);
+            out.sky1 = blend(out.sky1, b.sky1, clear);
+            out.far = blend(out.far, b.far, clear);
+            out.sun0 = out.sun0 == 0 ? b.sun0 : blend(out.sun0, b.sun0, clear);
+            out.sun1 = out.sun1 == 0 ? b.sun1 : blend(out.sun1, b.sun1, clear);
+            out.sunA += (b.sunA - out.sunA) * clear;
+            out.sy += (b.sy - out.sy) * clear;
+            out.sr += (b.sr - out.sr) * clear;
+            out.mist += (b.mist - out.mist) * clear;
+        }
+        float n = out.night, s = Forest.TINT[kind];
+        int[] d = Forest.DAY[kind], q = Forest.NIGHT[kind];
+        out.sky0 = blend(out.sky0, blend(d[0], q[0], n), s);
+        out.sky1 = blend(out.sky1, blend(d[1], q[1], n), s);
+        out.far = blend(out.far, blend(d[2], q[2], n), s);
+        if (kind > PARTLY) out.sunA = 0;
+        out.stars = n > 0.6f && kind <= PARTLY ? (n - 0.6f) / 0.4f : 0;
+        out.clouds = 0;
+        out.fog = kind == FOG;
+        out.mist = Math.max(out.mist, Forest.MIST[kind] * (1 - 0.2f * n));
+    }
+
     /** The color the glass (shelf, drawer) should take: the misty mountains behind it. */
     int glassColor(int code, float hour) {
         Look l = new Look();
-        if (Prefs.terraces()) {
+        int picked = Prefs.art();
+        if (picked == Prefs.TERRACES) {
             terracesLook(WeatherSky.kind(code), hour, l);
-            int field = 0xFF000000 | 0x8C * ((l.far >> 16) & 255) / 255 << 16 | 0xAE * ((l.far >> 8) & 255) / 255 << 8 | 0x46 * (l.far & 255) / 255;
-            return blend(field, l.sky1, 0.35f);
+            return blend(lit(0x8C, 0xAE, 0x46, l.far), l.sky1, 0.35f);
+        }
+        if (picked == Prefs.FOREST) {
+            forestLook(WeatherSky.kind(code), hour, l);
+            return blend(lit(0x4E, 0x78, 0x5A, l.far), l.sky1, 0.35f);
         }
         look(WeatherSky.kind(code), hour, l);
         return blend(blend(l.far, l.near, 0.45f), l.sky1, 0.35f);
+    }
+
+    /** A color of the art under this light. */
+    private static int lit(int r, int g, int b, int light) {
+        return 0xFF000000 | r * ((light >> 16) & 255) / 255 << 16 | g * ((light >> 8) & 255) / 255 << 8 | b * (light & 255) / 255;
     }
 
     // MARK: - Drawing
@@ -340,13 +380,18 @@ final class InkSky {
         boolean drizzle = code >= 51 && code <= 57;
         int kind = drizzle ? CLOUDY : WeatherSky.kind(code);
         float t = motion ? (ms % 3_600_000L) / 1000f : 0;
-        if (scene != Prefs.terraces()) {
-            scene = !scene;
+        int picked = Prefs.art();
+        if (scene != picked) {
+            scene = picked;
             release();   // the other wallpaper's images
             shaderKey = -1;
         }
-        if (scene) {
+        if (scene == Prefs.TERRACES) {
             drawTerraces(c, kind, drizzle, hour, t, parallax, motion);
+            return;
+        }
+        if (scene == Prefs.FOREST) {
+            drawForest(c, kind, drizzle, hour, t, parallax, motion);
             return;
         }
         look(kind, hour, look);
@@ -441,6 +486,37 @@ final class InkSky {
         drawWet(c, kind, drizzle, t, parallax, night);
     }
 
+    /** The pine forest: the shared sky, then the clear or the misty valley, with mist drifting between its depths. */
+    private void drawForest(Canvas c, int kind, boolean drizzle, float hour, float t, float parallax, boolean motion) {
+        forestLook(kind, hour, look);
+        boolean night = look.night >= 0.5f;
+        float clear = Forest.clearness(kind, hour), sway = -parallax * 6 * k;
+        drawSky(c, kind, hour, t, sway, 0.39f - 0.18f * clear);
+        if (forest.prepare(Prefs.assets(), k, clear >= 0.5f, parallax, motion, onArt)) {
+            forest.tint(shaderKey, look.sky1, look.far, look.mist);
+            if (kind == STORM) helper.drawLightning(c, t, -parallax * 12 * k);
+            float shown = forest.pass(false);
+            drawValley(c, kind, t, parallax, sway, whole ? 1 : shown);
+            float leaving = forest.pass(true);
+            if (leaving > 0 && !whole) drawValley(c, kind, t, parallax, sway, leaving);
+        }
+        drawWet(c, kind, drizzle, t, parallax, night);
+    }
+
+    private void drawValley(Canvas c, int kind, float t, float parallax, float sway, float alpha) {
+        int saved = alpha < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * alpha)) : -1;
+        if (kind == PARTLY) forest.drawClouds(c, t, parallax, k);
+        int streaks = blend(look.sky1, 0xFFFFFFFF, 0.06f * (1 - look.night));
+        for (int i = 0; i < Forest.LAYERS; i++) {
+            forest.drawLayer(c, i, parallax, k);
+            if (!forest.misty()) continue;
+            // The misty far hills reach over the sun: it glows through them, instead of taking their green
+            if (i == 0 && look.sun0 != 0 && look.sunA > 0.01f) drawDisc(c, sway, t, 0.75f);
+            forest.drawMist(c, i, t, parallax, k, look.mist, streaks, helper.mist());
+        }
+        if (saved >= 0) c.restoreToCount(saved);
+    }
+
     /** The sky (its gradient ends at `reach` of the height), the stars and the sun or the moon. */
     private void drawSky(Canvas c, int kind, float hour, float t, float far, float reach) {
         long sk = kind * 10000L + Math.round(hour * 60);
@@ -448,9 +524,11 @@ final class InkSky {
             shaderKey = sk;
             skyGradient = new LinearGradient(0, 0, 0, h * reach, look.sky0, look.sky1, Shader.TileMode.CLAMP);
             if (look.sun0 != 0) {
-                float glow = scene ? 0.34f : look.moon ? 0.2f : 0.16f;
+                float glow = scene != Prefs.INK ? 0.34f : look.moon ? 0.2f : 0.16f;
                 float x = look.sx * k, y = look.sy * k, r = look.sr * k;
-                sunGlow = new RadialGradient(x, y, r * 3, new int[] {Ui.alpha(look.sun0, glow), Ui.alpha(look.sun0, glow), look.sun0 & 0x00FFFFFF},
+                if (scene == Prefs.FOREST) sunGlow = new RadialGradient(x, y, r * GLOW, new int[] {Ui.alpha(look.sun0, 0.55f), Ui.alpha(look.sun0, 0.36f),
+                        Ui.alpha(look.sun0, 0.14f), look.sun0 & 0x00FFFFFF}, new float[] {0, 0.25f, 0.55f, 1}, Shader.TileMode.CLAMP);
+                else sunGlow = new RadialGradient(x, y, r * 3, new int[] {Ui.alpha(look.sun0, glow), Ui.alpha(look.sun0, glow), look.sun0 & 0x00FFFFFF},
                         new float[] {0, 0.27f, 1}, Shader.TileMode.CLAMP);
                 sunGradient = new LinearGradient(0, y - r, 0, y + r, new int[] {look.sun0, blend(look.sun0, look.sun1, 0.3f),
                         blend(look.sun1, look.sky1, look.moon ? 0 : 0.25f)}, new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP);
@@ -468,7 +546,7 @@ final class InkSky {
                 c.drawCircle(stars[i] + far, stars[i + 1], stars[i + 2] * 1.4f * k, fill);
             }
         }
-        if (look.sun0 != 0 && look.sunA > 0.01f) drawDisc(c, far, t);
+        if (look.sun0 != 0 && look.sunA > 0.01f) drawDisc(c, far, t, 1);
     }
 
     private void drawWet(Canvas c, int kind, boolean drizzle, float t, float parallax, boolean night) {
@@ -582,18 +660,18 @@ final class InkSky {
     }
 
     /** The sun or moon: a soft glow, the disc lit from the top, and a few wavy brush bands across its lower half. */
-    private void drawDisc(Canvas c, float far, float t) {
-        float x = look.sx * k + far, y = look.sy * k, r = look.sr * k, a = Math.min(1, look.sunA);
+    private void drawDisc(Canvas c, float far, float t, float strength) {
+        float x = look.sx * k + far, y = look.sy * k, r = look.sr * k, a = Math.min(1, look.sunA) * strength;
         c.save();
         c.translate(far, 0);
         fill.setShader(sunGlow);
         fill.setAlpha(Math.round(255 * a));
-        c.drawCircle(look.sx * k, y, r * 3, fill);
+        c.drawCircle(look.sx * k, y, r * (scene == Prefs.FOREST ? GLOW : 3), fill);
         fill.setShader(sunGradient);
         c.drawCircle(look.sx * k, y, r, fill);
         fill.setShader(null);
         c.restore();
-        if (scene) return;   // the brush bands belong to the ink
+        if (scene != Prefs.INK) return;   // the brush bands belong to the ink
         disc.reset();
         disc.addCircle(x, y, r, Path.Direction.CW);
         c.save();
@@ -698,7 +776,7 @@ final class InkSky {
                     fade = 1 - (kind >= CLOUDY ? 0.15f : 0.35f) * low;
                 }
             }
-            for (int i = 0; i < 3; i++) a.clouds[i] = cloud(i, tone, fade);
+            for (int i = 0; i < 3; i++) a.clouds[i] = cloud(i, tone, fade, k);
         }
         return a;
     }
@@ -713,7 +791,7 @@ final class InkSky {
     }
 
     /** A soft cloud wash: a few overlapping ellipses blurred together once, like a watercolor wash (no outline). */
-    private Bitmap cloud(int shape, int tone, float fade) {
+    static Bitmap cloud(int shape, int tone, float fade, float k) {
         float sc = k * CLOUD_RES;
         int bw = Math.max(32, Math.round(CLOUD_W * sc)), bh = Math.max(8, Math.round(CLOUD_H * sc));
         Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);

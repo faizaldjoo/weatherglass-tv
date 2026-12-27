@@ -334,7 +334,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean frostStale;    // force a new frost on the next draw
     private boolean skyVeilOff;    // drawing the frost: the sky without the drawer's veil (the glass adds it live)
     private String frostFor = "";
-    private boolean frostTerraces;   // the scenery it was made from
+    private int frostArt;   // the scenery it was made from
     private boolean frostFailed;
     // What the layout was made for (compared by reference: these strings are only replaced when they change)
     private float cK = -1;
@@ -482,7 +482,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         drawerLayer = new Layer(a, DRAWER);
         sheetLayer = new Layer(a, SHEET);
         toastLayer = new Layer(a, TOAST);
-        inkSky.onArt = () -> post(() -> {   // the terraces have loaded: the frosted glass takes them too
+        inkSky.onArt = () -> post(() -> {   // the terraces or the forest have loaded: the frosted glass takes them too
             frostStale = true;
             sky.invalidate();
             platter.invalidate();
@@ -622,7 +622,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         });
     }
 
-    /** A live scene, the ink mountains or the rice terraces, is the background (Theme setting). */
+    /** A live scene, the ink mountains, the rice terraces or the pine forest, is the background (Theme setting). */
     private boolean inkOn() {
         return Prefs.liveScene();
     }
@@ -1595,7 +1595,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float total = spacing * (n - 1);
         for (int i = 0; i < n; i++) total += q.glyphs[i] + gap + q.widths[i];
         float x = right - total;
-        if (clock && Prefs.terraces()) {   // the fields' lines run through the numbers: they sit on a chip of glass
+        if (clock && Prefs.art() != Prefs.INK) {   // the fields' lines and the trees run through the numbers: they sit on a chip of glass
             tmp.set(x - 24 * k, base - cap - 15 * k, right + 24 * k, base + 15 * k);
             glassChip(c, tmp, tmp.height() / 2);
         }
@@ -1609,7 +1609,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         text.setColor(textColor);
         String stale = HomeData.staleness(data.pricesAt, HomeData.pricesEvery());
         if (stale.isEmpty()) return;
-        c.drawText(stale, right - total - (clock && Prefs.terraces() ? 40 : 24) * k, base, staleQuote);
+        c.drawText(stale, right - total - (clock && Prefs.art() != Prefs.INK ? 40 : 24) * k, base, staleQuote);
     }
 
     private void drawTiles(Canvas c) {
@@ -3530,7 +3530,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private boolean frost(String glass) {
         if (frostFailed || !skyOn() || w == 0) return false;   // photo backgrounds live on the GPU: no frost from them   // photo backgrounds live on the GPU: no frost from them
         long up = SystemClock.uptimeMillis();
-        if (glass.equals(frostFor) && frostTerraces == Prefs.terraces() && frostAt >= 0 && up - frostAt < 30_000 && frostImage != null && !frostStale) return true;
+        if (glass.equals(frostFor) && frostArt == Prefs.art() && frostAt >= 0 && up - frostAt < 30_000 && frostImage != null && !frostStale) return true;
         frostStale = false;
         try {
             // Lighter than the settings drawer, so the raindrops still show as soft blobs: the sky at a quarter size
@@ -3545,7 +3545,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             frostCanvas.save();
             frostCanvas.scale(frostSmall.getWidth() / (float) w, frostSmall.getHeight() / (float) h);
             skyVeilOff = true;
-            inkSky.whole = true;   // not halfway through the terraces' fade in
+            inkSky.whole = true;   // not halfway through the art's fade in
             drawLightSky(frostCanvas);
             inkSky.whole = false;
             skyVeilOff = false;
@@ -3557,7 +3557,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             if (frostAt < 0) AppLog.w("frost: " + glass + " " + fw + "x" + fh);
             frostAt = up;
             frostFor = glass;
-            frostTerraces = Prefs.terraces();
+            frostArt = Prefs.art();
             return true;
         } catch (RuntimeException e) {
             AppLog.w("frost: " + e);

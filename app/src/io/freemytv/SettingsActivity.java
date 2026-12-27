@@ -1323,7 +1323,9 @@ public class SettingsActivity extends Activity {
             String wp = Prefs.wallpaper();
             v[WALLPAPER_ROW] = wp.equals("photos") ? Ui.tr("Filme", "Movie") : wp.equals("lite") ? "Lite"
                     : Ui.tr("Papel de parede vivo", "Live wallpaper");
-            v[SCENE_ROW] = Prefs.scene().equals("terraces") ? Ui.tr("Terraços de arroz", "Rice terraces") : Ui.tr("Montanhas a nanquim", "Ink mountains");
+            String scene = Prefs.scene();
+            v[SCENE_ROW] = scene.equals("terraces") ? Ui.tr("Terraços de arroz", "Rice terraces") : scene.equals("forest") ? Ui.tr("Floresta de pinheiros", "Pine forest")
+                    : Ui.tr("Montanhas a nanquim", "Ink mountains");
             v[STYLE_ROW] = Prefs.flipClock() ? Ui.tr("Cartões que viram", "Flip clock") : Ui.tr("Vidro", "Glass");
             v[MOTION_ROW] = onOff(Prefs.wallpaperMotion());
             String[] weathers = {Ui.tr("Ao vivo", "Live"), Ui.tr("Céu limpo", "Clear"), Ui.tr("Parcialmente nublado", "Partly cloudy"),
@@ -1428,7 +1430,12 @@ public class SettingsActivity extends Activity {
                     Prefs.setWallpaperTheme(Prefs.THEMES[(Math.max(0, at) + dir + n) % n]);
                     break;
                 }
-                case SCENE_ROW: Prefs.setScene(Prefs.scene().equals("ink") ? "terraces" : "ink"); break;
+                case SCENE_ROW: {
+                    int at = java.util.Arrays.asList(Prefs.SCENES).indexOf(Prefs.scene());
+                    int n = Prefs.SCENES.length;
+                    Prefs.setScene(Prefs.SCENES[(Math.max(0, at) + dir + n) % n]);
+                    break;
+                }
                 case STYLE_ROW: Prefs.setFlipClock(!Prefs.flipClock()); break;
                 case MOTION_ROW: Prefs.setWallpaperMotion(!Prefs.wallpaperMotion()); break;
                 case SKY_WEATHER_ROW: {

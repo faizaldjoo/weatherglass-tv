@@ -15,6 +15,7 @@ final class Indonesian {
             case "Flip clock": return "Jam flip";
             case "Scenery": return "Pemandangan";
             case "Rice terraces": return "Sawah terasering";
+            case "Pine forest": return "Hutan pinus";
             case "Live wallpaper": return "Wallpaper animasi";
             case "the whole TV, 15 s": return "seluruh TV, 15 dtk";
             case "NETWORK": return "JARINGAN";

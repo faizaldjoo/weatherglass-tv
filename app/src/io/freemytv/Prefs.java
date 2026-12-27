@@ -157,22 +157,28 @@ final class Prefs {
 
     /**
      * The home screen's background: "ink" (ink mountains, following the time of day and the weather), "terraces"
-     * (rice terraces, the same way) or "photos" (the
-     * picks' photos, as before). In Settings the first two are one theme, Live wallpaper, with a Scenery row. The default comes from config.properties (weather_wallpaper).
+     * (rice terraces, the same way), "forest" (a pine forest, the same way) or "photos" (the
+     * picks' photos, as before). In Settings the first three are one theme, Live wallpaper, with a Scenery row. The default comes from config.properties (weather_wallpaper).
      */
     static final String[] THEMES = {"live", "photos", "lite"};
 
     static String wallpaper() {
         String v = sp().getString("wallpaper", Config.WEATHER_SKY ? "ink" : "photos");
         // "lite": the theme for TVs with little memory (an aurora drawn once, text, the shelf; no sky, no films)
-        return v.equals("photos") || v.equals("terraces") ? v : v.equals("lite") ? "lite" : "ink";   // the weather sky became the ink mountains
+        return v.equals("photos") || v.equals("terraces") || v.equals("forest") ? v : v.equals("lite") ? "lite" : "ink";   // the weather sky became the ink mountains
     }
 
-    /** The rice terraces are the background. */
-    static boolean terraces() { return wallpaper().equals("terraces"); }
+    static final String[] SCENES = {"ink", "terraces", "forest"};
+    static final int INK = 0, TERRACES = 1, FOREST = 2;
 
-    /** A live scene is the background: the ink mountains or the rice terraces (InkSky draws both). */
-    static boolean liveScene() { return wallpaper().equals("ink") || terraces(); }
+    /** The background's artwork: the rice terraces, the pine forest, or none (INK, also for the other themes). */
+    static int art() {
+        String v = wallpaper();
+        return v.equals("terraces") ? TERRACES : v.equals("forest") ? FOREST : INK;
+    }
+
+    /** A live scene is the background: the ink mountains, the rice terraces or the pine forest (InkSky draws them). */
+    static boolean liveScene() { return wallpaper().equals("ink") || art() != INK; }
 
     static android.content.res.AssetManager assets() { return app.getAssets(); }
 
@@ -186,7 +192,7 @@ final class Prefs {
     /** The live wallpaper's scenery; remembered while another theme is on. */
     static String scene() {
         String v = liveScene() ? wallpaper() : sp().getString("scene", "ink");
-        return v.equals("terraces") ? v : "ink";
+        return v.equals("terraces") || v.equals("forest") ? v : "ink";
     }
     static void setScene(String v) {
         put("scene", v);

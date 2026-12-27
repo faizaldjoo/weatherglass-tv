@@ -191,6 +191,9 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
   Netflix (`RemoteKeys.STEM_NETFLIX`); their YouTube button goes to MediaTek's `GlobalKeyReceiver` and stays with the system.
 - The *Rice terraces* scenery: `InkSky` draws its sky and rain, `Terraces` its art (`app/assets/terraces`), daylight images tinted
   as they are drawn. They load at the screen's own size, no smaller (a 720p UI showed it): about 14 MB in memory at 1080p, 9 MB at 720p.
+- The *Pine forest* scenery: `InkSky.drawForest` with `Forest`'s art (`app/assets/forest`): the same valley clear and in mist, four
+  depths each, only one set in memory (10 MB at 720p; both for the 2 s they fade). `Forest.clearness` picks the set. The misty art is
+  see-through where there is fog, so it takes the sky's color. Fade a set as a whole, never depth by depth: the hidden edges show.
 - After any change, `./build.sh` must end with `Built FreeMyTV.apk`.
 - LG and Samsung (`web/`): plain ES5 JavaScript and CSS without variables, grid or backdrop-filter, since older TVs
   (webOS 3 and 4, Tizen 3) run a Chromium from 2015 to 2017; only transform and opacity animate. `web/tv.js` is the
