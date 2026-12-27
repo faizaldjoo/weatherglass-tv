@@ -326,6 +326,11 @@ final class InkSky {
         out.mist = Math.max(out.mist, Voyage.HAZE[kind]);
     }
 
+    /** ms between frames when only the scene itself moves: clouds and mist drift slowly, rain falls, Voyage's flag waves. */
+    static long frameMs(int kind) {
+        return Prefs.art() == Prefs.VOYAGE ? 33 : kind == RAIN || kind == STORM ? 50 : 83;
+    }
+
     /** The color the glass (shelf, drawer) should take: the misty mountains behind it. */
     int glassColor(int code, float hour) {
         Look l = new Look();

@@ -889,14 +889,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             // The sky's own motion, at 20 frames a second (enough for clouds and rain, light on older TVs); not
             // under the All Apps sheet.
             boolean animating = Prefs.wallpaperMotion() && sheet.value < 0.5f;
-            // The ink mountains' clouds and mist drift slowly: 12 frames a second is enough (rain keeps 20).
-            int kind = WeatherSky.kind(skyCode());
-            long frame = inkOn() && kind != WeatherSky.RAIN && kind != WeatherSky.STORM ? 83 : 50;
+            long frame = inkOn() ? InkSky.frameMs(WeatherSky.kind(skyCode())) : 50;
             if (sliding || animating && up - skyDrawnAt >= frame) {
                 sky.invalidate();
                 skyDrawnAt = up;
             }
-            // Sliding or fading needs every frame; a drift alone needs one every 83 ms (50 for rain): no need to wake
+            // Sliding or fading needs every frame; a drift alone needs one every 83 ms (50 for rain, 33 for a flag): no need to wake
             // up 60 times a second for it.
             skyBusy = sliding;
             if (!sliding && animating) skyWait = Math.max(1, frame - (up - skyDrawnAt));

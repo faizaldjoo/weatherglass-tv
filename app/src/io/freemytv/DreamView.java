@@ -445,14 +445,11 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
 
     @Override public void doFrame(long frameTimeNanos) {
         if (!running) return;
-        // The ink mountains drift slowly: 12 frames a second (rain falls: 20); the photos keep their 22. Lite draws
+        // The ink mountains drift slowly: 12 frames a second (rain falls: 20, a flag waves: 30); the photos keep their 22. Lite draws
         // once a minute (onDraw redraws on the minute), and 30 frames a second only while the hand waves.
         long every = 45_000_000L;
         if (liteMode()) every = 60_000_000_000L;
-        if (inkMode()) {
-            int kind = WeatherSky.kind(inkCode());
-            every = kind == WeatherSky.RAIN || kind == WeatherSky.STORM ? 50_000_000L : 83_000_000L;
-        }
+        if (inkMode()) every = InkSky.frameMs(WeatherSky.kind(inkCode())) * 1_000_000L;
         // While the hand waves (ink layout), 30 frames a second
         if ((inkMode() || liteMode()) && waveAt >= 0) {
             long since = SystemClock.uptimeMillis() - waveAt;
