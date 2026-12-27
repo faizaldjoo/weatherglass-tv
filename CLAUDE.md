@@ -199,6 +199,8 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
 - The *Pine forest* scenery: `InkSky.drawForest` with `Forest`'s art (`app/assets/forest`): the same valley clear and in mist, four
   depths each, only one set in memory (10 MB at 720p; both for the 2 s they fade). `Forest.clearness` picks the set. The misty art is
   see-through where there is fog, so it takes the sky's color. Fade a set as a whole, never depth by depth: the hidden edges show.
+- The rain (`Rain`, art in `app/assets/rain`) is drawn over every scenery from the time alone: curtains, streaks at three depths,
+  ripples and splashes where a scene has water or ground (`PADDIES`, `SHORE`), drops on the glass. Its images (0.5 MB) load only while it rains.
 - *Theme* in Settings is tried on live: `Prefs.startTrial` keeps its choices in memory (`LOOK`), the home screen stays alive behind the
   drawer (`HomeActivity.showBehind`, `restyle`), and Back asks Apply or Discard. Only Apply saves; a new Theme row goes in `LOOK` too.
 - After any change, `./build.sh` must end with `Built FreeMyTV.apk`.

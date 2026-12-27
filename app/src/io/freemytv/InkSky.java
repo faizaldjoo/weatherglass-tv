@@ -5,7 +5,6 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -31,7 +30,7 @@ import java.util.Random;
  */
 final class InkSky {
     private static final int CLEAR = 0, PARTLY = 1, CLOUDY = 2, RAIN = 3, STORM = 4, FOG = 5;
-    private static final float FAR = 28, MID = 80, NEAR = 140;   // parallax travel (px at 1920) of the sky, the clouds, the rain
+    private static final float FAR = 28, MID = 80;   // parallax travel (px at 1920) of the sky, the clouds
     static final float SUNRISE = 5.75f, SUNSET = 17.7f;
     private static final float GLOW = 6;   // the forest's sun, and Voyage's: how far its glow reaches (times its radius)
 
@@ -80,13 +79,6 @@ final class InkSky {
     // Partly cloudy keeps one composition (upper left, right of the sun, two faint ones): x, y, size, opacity.
     private static final float[][] ANCHORS = {{-260, 10, 1.15f, 1}, {930, 190, 1.25f, 1}, {1250, -60, .8f, .7f}, {380, 330, .9f, .55f}};
     private static final float[] CLOUD_Y = {20, 230, 120, 420, 20, 300, 160, 380};
-    // Raindrops on the glass: 440 drops and 9 running ones, all stamped from one small drop drawn once (day and night)
-    private static final int GLASS_DROPS = 440, RUNNERS = 9;
-    private final float[] gx = new float[GLASS_DROPS], gy = new float[GLASS_DROPS], gr = new float[GLASS_DROPS], gsq = new float[GLASS_DROPS];
-    private final float[] rx = new float[RUNNERS], rr = new float[RUNNERS], rspeed = new float[RUNNERS], rph = new float[RUNNERS], rwob = new float[RUNNERS];
-    private Bitmap dropDay, dropNight;
-    private final Path trail = new Path();
-    private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     /** The look at one moment. */
     static final class Look {
@@ -102,14 +94,8 @@ final class InkSky {
     private final Look look = new Look();
     private static final Look scratch = new Look(), scratchClear = new Look();   // night(), on the main thread
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Paint rainNear = new Paint(Paint.ANTI_ALIAS_FLAG), rainFar = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF dst = new RectF();
-        private float[] stars = new float[0];
+    private float[] stars = new float[0];
     private final float[] cloudY = new float[8], cloudLen = new float[8], cloudTh = new float[8], cloudDur = new float[8], cloudPh = new float[8];
-    private static final int DROPS = 230;
-    private final float[] dropX = new float[DROPS], dropPhase = new float[DROPS], dropLen = new float[DROPS], dropSpeed = new float[DROPS];
-    private final boolean[] dropNear = new boolean[DROPS];
-    private final float[] nearLines = new float[DROPS * 4], farLines = new float[DROPS * 4];
 
     // The sky and sun shaders, rebuilt each minute of the day.
     private long shaderKey = -1;
@@ -120,15 +106,15 @@ final class InkSky {
     private final Terraces terraces = new Terraces();
     private final Forest forest = new Forest();
     private final Voyage voyage = new Voyage();
+    private final Rain rain = new Rain();
     private int scene;          // what the last frame drew: Prefs.INK, TERRACES, FOREST or VOYAGE
+    private boolean wet;        // the rain's images are loaded
     boolean whole;              // draw the scene complete, without its fade in
     Runnable onArt;             // their images have loaded (called on their thread): draw again
 
     InkSky(WeatherSky helper) {
         this.helper = helper;
         fill.setStyle(Paint.Style.FILL);
-        rainNear.setStrokeCap(Paint.Cap.ROUND);
-        rainFar.setStrokeCap(Paint.Cap.ROUND);
         Random r = new Random(5);
         for (int i = 0; i < 8; i++) {
             cloudY[i] = CLOUD_Y[i] + r.nextFloat() * 30;
@@ -137,24 +123,6 @@ final class InkSky {
             cloudDur[i] = 160 + r.nextFloat() * 120;
             cloudPh[i] = r.nextFloat();
         }
-        Random g = new Random(77);
-        for (int i = 0; i < GLASS_DROPS; i++) {
-            float u = g.nextFloat();
-            gr[i] = u < 0.5f ? 3 + g.nextFloat() * 3.5f : u < 0.88f ? 6.5f + g.nextFloat() * 6 : 12.5f + g.nextFloat() * 10;
-            gx[i] = g.nextFloat() * 1920;
-            gy[i] = g.nextFloat() * 1080;
-            gsq[i] = 0.92f + g.nextFloat() * 0.22f;
-        }
-        for (int i = 0; i < RUNNERS; i++) {
-            rx[i] = 60 + g.nextFloat() * 1800;
-            rr[i] = 8 + g.nextFloat() * 6;
-            rspeed[i] = 35 + g.nextFloat() * 80;
-            rph[i] = g.nextFloat();
-            rwob[i] = g.nextFloat() * 6;
-        }
-        trailPaint.setStyle(Paint.Style.STROKE);
-        trailPaint.setStrokeCap(Paint.Cap.ROUND);
-        trailPaint.setStrokeJoin(Paint.Join.ROUND);
     }
 
     void setSize(int width, int height) {
@@ -172,16 +140,6 @@ final class InkSky {
             stars[i + 2] = 0.6f + r.nextFloat() * 0.9f;
             stars[i + 3] = r.nextFloat() * 6;
         }
-        Random d = new Random(29);
-        for (int i = 0; i < DROPS; i++) {
-            dropNear[i] = d.nextFloat() < 0.3f;
-            dropX[i] = d.nextFloat() * (w + 300 * k);
-            dropPhase[i] = d.nextFloat();
-            dropLen[i] = ((dropNear[i] ? 90 : 50) + d.nextFloat() * (dropNear[i] ? 60 : 40)) * k;
-            dropSpeed[i] = (dropNear[i] ? 2600 : 1600) * (0.85f + d.nextFloat() * 0.3f) * k;
-        }
-        rainNear.setStrokeWidth(Math.max(0.8f, 1.8f * k));
-        rainFar.setStrokeWidth(Math.max(0.8f, 1.2f * k));
     }
 
     /** Frees the scenes' images (the home screen going away, e.g. for the screensaver); drawn again when needed. */
@@ -190,6 +148,7 @@ final class InkSky {
         terraces.release();
         forest.release();
         voyage.release();
+        rain.release();
     }
 
     // MARK: - Time of day
@@ -328,7 +287,7 @@ final class InkSky {
 
     /** ms between frames when only the scene itself moves: clouds and mist drift slowly, rain falls, Voyage's flag waves. */
     static long frameMs(int kind) {
-        return Prefs.art() == Prefs.VOYAGE ? 33 : kind == RAIN || kind == STORM ? 50 : 83;
+        return Prefs.art() == Prefs.VOYAGE || kind == RAIN || kind == STORM ? 33 : 83;
     }
 
     /** The color the glass (shelf, drawer) should take: the misty mountains behind it. */
@@ -377,7 +336,7 @@ final class InkSky {
 
     void draw(Canvas c, int code, float hour, long ms, float parallax, boolean motion) {
         if (w == 0) return;
-        // Drizzle: the cloudy sky, with just a sprinkle of small drops on the glass (no rain falling outside)
+        // Drizzle: the cloudy sky, with a fine rain and a sprinkle of small drops on the glass
         boolean drizzle = code >= 51 && code <= 57;
         int kind = drizzle ? CLOUDY : WeatherSky.kind(code);
         float t = motion ? (ms % 3_600_000L) / 1000f : 0;
@@ -400,7 +359,6 @@ final class InkSky {
             return;
         }
         look(kind, hour, look);
-        boolean night = look.night >= 0.5f;
         drawSky(c, kind, hour, t, -parallax * FAR * k, 0.62f);
         float shown = peaks.prepare(Prefs.assets(), k, parallax, motion, onArt);
         if (whole && shown > 0) shown = 1;
@@ -413,7 +371,7 @@ final class InkSky {
             peaks.draw(c, look, t, parallax, k);
             if (saved >= 0) c.restoreToCount(saved);
         }
-        drawWet(c, kind, drizzle, t, parallax, night);
+        drawWet(c, kind, drizzle, t, parallax, motion);
     }
 
     /** The ink's clouds: partly cloudy keeps a fixed composition swaying in place; cloudier skies drift across. */
@@ -444,7 +402,6 @@ final class InkSky {
     /** The rice terraces: the shared sky, then the illustrated clouds and land once their images have loaded. */
     private void drawTerraces(Canvas c, int kind, boolean drizzle, float hour, float t, float parallax, boolean motion) {
         terracesLook(kind, hour, look);
-        boolean night = look.night >= 0.5f;
         drawSky(c, kind, hour, t, -parallax * 14 * k, 0.52f);
         if (terraces.load(Prefs.assets(), k, onArt)) {
             terraces.tint(shaderKey, look.sky0, look.sky1, look.far, look.near, look.mist);
@@ -452,13 +409,12 @@ final class InkSky {
             if (kind == STORM) helper.drawLightning(c, t, -parallax * 24 * k);
             terraces.drawLand(c, t, parallax, k, look.night, look.mist, look.sky1, helper.mist(), motion && !whole);
         }
-        drawWet(c, kind, drizzle, t, parallax, night);
+        drawWet(c, kind, drizzle, t, parallax, motion);
     }
 
     /** The pine forest: the shared sky, then the clear or the misty valley, with mist drifting between its depths. */
     private void drawForest(Canvas c, int kind, boolean drizzle, float hour, float t, float parallax, boolean motion) {
         forestLook(kind, hour, look);
-        boolean night = look.night >= 0.5f;
         float clear = Forest.clearness(kind, hour), sway = -parallax * 6 * k;
         drawSky(c, kind, hour, t, sway, 0.39f - 0.18f * clear);
         if (forest.prepare(Prefs.assets(), k, clear >= 0.5f, parallax, motion, onArt)) {
@@ -469,7 +425,7 @@ final class InkSky {
             float leaving = forest.pass(true);
             if (leaving > 0 && !whole) drawValley(c, kind, t, parallax, sway, leaving);
         }
-        drawWet(c, kind, drizzle, t, parallax, night);
+        drawWet(c, kind, drizzle, t, parallax, motion);
     }
 
     /** Voyage: the shared sky, then the clouds, the sea, the ship and the crew under their flag. */
@@ -489,7 +445,7 @@ final class InkSky {
             voyage.draw(c, look, kind, t, parallax, k);
             if (saved >= 0) c.restoreToCount(saved);
         }
-        drawWet(c, kind, drizzle, t, parallax, look.night >= 0.5f);
+        drawWet(c, kind, drizzle, t, parallax, motion);
     }
 
     private void drawValley(Canvas c, int kind, float t, float parallax, float sway, float alpha) {
@@ -540,97 +496,16 @@ final class InkSky {
         if (look.sun0 != 0 && look.sunA > 0.01f) drawDisc(c, far, t, 1);
     }
 
-    private void drawWet(Canvas c, int kind, boolean drizzle, float t, float parallax, boolean night) {
-        if (drizzle) drawGlass(c, t, 0, night, -parallax * NEAR * k);
-        if (kind == RAIN || kind == STORM) {
-            drawRain(c, t, -parallax * NEAR * k, kind == STORM, night);   // light rain outside, faint
-            drawGlass(c, t, kind == STORM ? 2 : 1, night, -parallax * NEAR * k);   // and drops on the glass in front
+    /** The rain in front of the scene; its images are only in memory while it rains. */
+    private void drawWet(Canvas c, int kind, boolean drizzle, float t, float parallax, boolean motion) {
+        if (drizzle || kind == RAIN || kind == STORM) {
+            rain.draw(c, Prefs.assets(), drizzle ? Rain.DRIZZLE : kind == STORM ? Rain.STORM : Rain.RAIN, scene, look.sky1, look.near, look.night,
+                    t, parallax, w, h, k, motion, whole, onArt);
+            wet = true;
+        } else if (wet) {
+            rain.release();
+            wet = false;
         }
-    }
-
-    /**
-     * Raindrops on the glass: a faint veil, drops of all sizes, and big ones running down with a wet trail. `level`: 0
-     * drizzle (a sprinkle of small drops, two running), 1 rain, 2 storm.
-     */
-    private void drawGlass(Canvas c, float t, int level, boolean night, float shift) {
-        if (dropDay == null) {
-            dropDay = drop(false);
-            dropNight = drop(true);
-        }
-        Bitmap sprite = night ? dropNight : dropDay;
-        fill.setShader(null);
-        fill.setColor(night ? 0x2E141E30 : 0x29E1E8EE);
-        c.drawRect(0, 0, w, h, fill);
-        bitmapPaint.setColor(0xFF000000);
-        float sx = shift * 0.15f;
-        int count = level == 0 ? 130 : level == 1 ? 200 : 280;
-        float small = level == 0 ? 0.7f : 1;
-        fill.setColor(night ? 0x59D2DCF0 : 0x99FFFFFF);
-        for (int i = 0; i < count; i++) {
-            float r = gr[i] * k * small, x = gx[i] * k + sx, y = gy[i] * k;
-            if (r < 1.4f) {
-                c.drawRect(x, y, x + 1.5f, y + 1.5f, fill);
-                continue;
-            }
-            dst.set(x - r * 1.19f, y - r * 1.19f * gsq[i], x + r * 1.19f, y + r * 1.19f * gsq[i]);
-            c.drawBitmap(sprite, null, dst, bitmapPaint);
-        }
-        trailPaint.setColor(night ? 0x24C8D7F0 : 0x47FFFFFF);
-        int runners = level == 0 ? 2 : level == 1 ? 4 : 6;
-        for (int i = 0; i < runners; i++) {
-            float span = 1080 + 400;
-            float y = (float) (((t * rspeed[i] / span) + rph[i]) % 1.0) * span - 200, top = Math.max(-200, y - 520);
-            trailPaint.setStrokeWidth(Math.max(1, rr[i] * 0.45f * k));
-            trail.reset();
-            for (float yy = top; yy <= y; yy += 12) {
-                float px = (rx[i] + wobble(yy, rwob[i])) * k + sx, py = yy * k;
-                if (yy == top) trail.moveTo(px, py);
-                else trail.lineTo(px, py);
-            }
-            c.drawPath(trail, trailPaint);
-            for (float yy = y - 40; yy > top; yy -= 46) {
-                float br = (2 + Math.abs((float) Math.sin(yy * 1.7f + rwob[i])) * 2.5f) * k, px = (rx[i] + wobble(yy, rwob[i])) * k + sx;
-                dst.set(px - br, yy * k - br, px + br, yy * k + br);
-                c.drawBitmap(sprite, null, dst, bitmapPaint);
-            }
-            float r = rr[i] * k, px = (rx[i] + wobble(y, rwob[i])) * k + sx;
-            dst.set(px - r * 1.15f, y * k - r * 1.35f, px + r * 1.15f, y * k + r * 1.35f);
-            c.drawBitmap(sprite, null, dst, bitmapPaint);
-        }
-    }
-
-    private static float wobble(float y, float w) {
-        return (float) (Math.sin(y * 0.018 + w) * 5 + Math.sin(y * 0.051 + w * 2) * 2);
-    }
-
-    /** One drop, drawn once: a clear body darker at the top and lighter at the bottom, a shadow edge, a highlight. */
-    private static Bitmap drop(boolean night) {
-        int s = 128;
-        float x = s / 2f, y = s / 2f, r = s * 0.42f;
-        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0, y - r, 0, y + r, new int[] {night ? 0x6B040812 : 0x421C2A3A,
-                night ? 0x2E3C4B64 : 0x2EB4C8D7, night ? 0x80CDDCF5 : 0x99FFFFFF}, new float[] {0, 0.55f, 1}, Shader.TileMode.CLAMP));
-        c.drawCircle(x, y, r, p);
-        p.setShader(null);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(s * 0.045f);
-        p.setColor(night ? 0x73000000 : 0x4714202E);
-        RectF o = new RectF(x - r + s * 0.02f, y - r + s * 0.02f, x + r - s * 0.02f, y + r - s * 0.02f);
-        c.drawArc(o, 22, 140, false, p);
-        p.setStrokeWidth(s * 0.025f);
-        p.setColor(night ? 0x40DCE6FA : 0x8CFFFFFF);
-        c.drawArc(o, 198, 90, false, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(night ? 0xE6F4F7FF : 0xF2FFFFFF);
-        c.save();
-        c.rotate(-34, x - r * 0.36f, y - r * 0.38f);
-        c.drawOval(new RectF(x - r * 0.62f, y - r * 0.54f, x - r * 0.1f, y - r * 0.22f), p);
-        c.restore();
-        c.drawCircle(x + r * 0.3f, y + r * 0.45f, r * 0.07f, p);
-        return b;
     }
 
     /** The sun or moon: a soft glow and the disc, lit from the top. */
@@ -645,28 +520,6 @@ final class InkSky {
         c.drawCircle(look.sx * k, y, r, fill);
         fill.setShader(null);
         c.restore();
-    }
-
-    private void drawRain(Canvas c, float t, float shift, boolean heavy, boolean night) {
-        int count = heavy ? DROPS : 150, nn = 0, nf = 0;
-        float span = h + 300 * k, slant = 0.12f, wrap = w + 300 * k;
-        for (int i = 0; i < count; i++) {
-            float y = (float) (((dropPhase[i] + t * dropSpeed[i] * (heavy ? 1.25f : 1) / span) % 1.0) * span) - 200 * k;
-            float x = dropX[i] - y * slant + shift;
-            x = ((x % wrap) + wrap) % wrap - 150 * k;
-            float[] lines = dropNear[i] ? nearLines : farLines;
-            int at = dropNear[i] ? nn : nf;
-            lines[at] = x;
-            lines[at + 1] = y;
-            lines[at + 2] = x - dropLen[i] * slant;
-            lines[at + 3] = y + dropLen[i];
-            if (dropNear[i]) nn += 4;
-            else nf += 4;
-        }
-        rainFar.setColor(night ? 0x0FD2DCEB : 0x0E323E4A);   // faint: it's outside, behind the drops on the glass
-        rainNear.setColor(night ? 0x1BD2DCEB : 0x18323E4A);
-        c.drawLines(farLines, 0, nf, rainFar);
-        c.drawLines(nearLines, 0, nn, rainNear);
     }
 
     /** A soft cloud wash: a few overlapping ellipses blurred together once, like a watercolor wash (no outline). */
