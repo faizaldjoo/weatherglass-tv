@@ -7,28 +7,28 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 
 /**
- * The live wallpaper's flip clock (Theme → Clock style): two white split-flap cards, the hour and the minute, over a dark
- * bar with the date and the weather. When a number changes its card turns: the top half falls to the hinge, then the
- * new bottom half falls into place. HomeView draws the shadows, the weather icon and the strip under it.
+ * The live wallpaper's flip clock (Theme → Clock style): two white split-flap cards, the hour and the minute, standing
+ * on a glass panel with the date and the weather. When a number changes its card turns: the top half falls to the hinge, then the
+ * new bottom half falls into place. HomeView draws the panel's glass, the shadows, the weather icon and the
+ * strip under it.
  */
 final class FlipClock {
     static final int FLIP_MS = 640;
     /** Its size, in its own units (the `u` of layout). */
-    static final float WIDTH = 772, HEIGHT = 538;
-    static final float RADIUS = 23, BAR_RADIUS = 16;
-    private static final float CARD_W = 349, CARD_H = 338, BAR_TOP = 368, PAD = 36;
+    static final float WIDTH = 772, HEIGHT = 532;
+    static final float RADIUS = 23, PANEL_RADIUS = 40;
+    private static final float CARD_W = 324, CARD_H = 322, INSET = 36, PANEL_TOP = 40, PAD = 40;
     // The stacked cards' edges showing above and below the front one: inset, grey
     private static final float[] EDGE = {0, 4, 7.5f, 11};
     private static final int[] EDGE_COLOR = {0xFF9A9A9D, 0xFFEDEDEF, 0xFFA8A8AB};
     private static final float NARROW = 0.82f;   // the digits, taller than they are wide
 
-    final RectF hour = new RectF(), minute = new RectF(), bar = new RectF();
-    /** Where the weather icon goes: over the bar and the cards' lower corners. */
+    final RectF hour = new RectF(), minute = new RectF(), panel = new RectF();
+    /** Where the weather icon goes: between the texts, over the cards' lower corners. */
     float iconX, iconY, iconSize;
 
     private final RectF face = new RectF(), edge = new RectF();
-    private final Paint card = new Paint(Paint.ANTI_ALIAS_FLAG), flat = new Paint(Paint.ANTI_ALIAS_FLAG),
-            dark = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint card = new Paint(Paint.ANTI_ALIAS_FLAG), flat = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint digits, big, small;
     private float u, digitBase;
     private String hh = "", mm = "", oldHh = "", oldMm = "";
@@ -46,28 +46,26 @@ final class FlipClock {
             big.setTextAlign(Paint.Align.RIGHT);
             small = Ui.text(Ui.medium, 100, 0xFFFFFFFF);
         }
-        digits.setTextSize(306 * u);
+        digits.setTextSize(290 * u);
         big.setTextSize(74 * u);
-        hour.set(x, y, x + CARD_W * u, y + CARD_H * u);
-        minute.set(x + (WIDTH - CARD_W) * u, y, x + WIDTH * u, y + CARD_H * u);
-        bar.set(x, y + BAR_TOP * u, x + WIDTH * u, y + HEIGHT * u);
+        hour.set(x + INSET * u, y, x + (INSET + CARD_W) * u, y + CARD_H * u);
+        minute.set(x + (WIDTH - INSET - CARD_W) * u, y, x + (WIDTH - INSET) * u, y + CARD_H * u);
+        panel.set(x, y + PANEL_TOP * u, x + WIDTH * u, y + HEIGHT * u);
         float top = hour.top + EDGE[3] * u, bottom = hour.bottom - EDGE[3] * u;
         // White above the hinge, a step darker right below it, white again at the foot
         card.setShader(new LinearGradient(0, top, 0, bottom, new int[] {0xFFFDFDFD, 0xFFE8E8EA, 0xFFCACACD, 0xFFE4E4E6, 0xFFFAFAFA},
                 new float[] {0, 0.498f, 0.502f, 0.8f, 1}, Shader.TileMode.CLAMP));
-        dark.setShader(new LinearGradient(0, bar.top, 0, bar.bottom, new int[] {0xFF4A4A4C, 0xFF343436, 0xFF1F1F21, 0xFF141416, 0xFF232325},
-                new float[] {0, 0.06f, 0.498f, 0.502f, 1}, Shader.TileMode.CLAMP));
         // The digits catch the same light: grey at their top and right below the hinge, black elsewhere
         float mid = (top + bottom) / 2, cap = Ui.cap(digits) / 2;
         digits.setShader(new LinearGradient(0, mid - cap, 0, mid + cap, new int[] {0xFF48484A, 0xFF0A0A0B, 0xFF000000, 0xFF77777A, 0xFF0C0C0D, 0xFF000000},
                 new float[] {0, 0.3f, 0.498f, 0.502f, 0.75f, 1}, Shader.TileMode.CLAMP));
         digitBase = (top + bottom) / 2 + Ui.halfCap(digits);
-        iconSize = 186 * u;
-        iconX = bar.centerX();
-        iconY = bar.top + 24 * u;
+        iconSize = 200 * u;
+        iconX = panel.centerX();
+        iconY = y + 372 * u;
     }
 
-    /** The bar's text. Without the weather (empty texts) only the date shows, in the middle of the bar's height. */
+    /** The panel's text. Without the weather (empty texts) only the date shows, in the middle of the space under the cards. */
     void text(String date, String condition, String temp, String range) {
         this.date = date;
         this.condition = condition;
@@ -81,8 +79,8 @@ final class FlipClock {
         dateSize = fit(date, 33 * u, weather ? width / 2 - iconSize * WeatherIcons.ASPECT / 2 : width);
         conditionSize = fit(condition, 35 * u, width - right - 24 * u);
         small.setTextSize(33 * u);
-        line1 = weather ? bar.top + 60 * u : bar.centerY() + Ui.halfCap(small);
-        line2 = bar.bottom - 27 * u;
+        line1 = weather ? panel.bottom - 98 * u : (hour.bottom + panel.bottom) / 2 + Ui.halfCap(small);
+        line2 = panel.bottom - 40 * u;
     }
 
     private float fit(String s, float size, float room) {
@@ -107,13 +105,15 @@ final class FlipClock {
         return flipAt >= 0 && now - flipAt < FLIP_MS + 50;
     }
 
-    void draw(Canvas c, long now) {
+    /** Everything but the glass, with the texts in `ink`. */
+    void draw(Canvas c, long now, int ink) {
         float p = flipAt < 0 ? 1 : Ui.clamp((now - flipAt) / (float) FLIP_MS);
         if (p >= 1) flipAt = -1;
         drawCard(c, hour, oldHh, hh, p);
         drawCard(c, minute, oldMm, mm, p);
-        c.drawRoundRect(bar, BAR_RADIUS * u, BAR_RADIUS * u, dark);
-        float left = bar.left + PAD * u, right = bar.right - PAD * u;
+        float left = panel.left + PAD * u, right = panel.right - PAD * u;
+        small.setColor(ink);
+        big.setColor(ink);
         small.setTextAlign(Paint.Align.LEFT);
         small.setTextSize(dateSize);
         c.drawText(date, left, line1, small);
@@ -123,7 +123,7 @@ final class FlipClock {
         small.setTextSize(35 * u);
         small.setTextAlign(Paint.Align.RIGHT);
         c.drawText(range, right, line2, small);
-        c.drawText(temp, right, bar.top + 81 * u, big);
+        c.drawText(temp, right, panel.bottom - 90 * u, big);
     }
 
     private void drawCard(Canvas c, RectF r, String from, String to, float p) {

@@ -3414,7 +3414,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         cNoteBase = rowBottom - 30 * u;
     }
 
-    /** The flip clock (Clock style): the greeting pill, the cards and their bar, and a strip with the city and the next prayer. */
+    /** The flip clock (Clock style): the greeting pill, the cards on their panel, and a strip with the city and the next prayer. */
     private void flipLayout(long now, HomeData.Weather wx, boolean weather, boolean prayers, float ox, float oy, float gap, float waveW) {
         float u = cU, width = FlipClock.WIDTH * u;
         cPillText = greetText;
@@ -3444,32 +3444,32 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             int n = pSoft.breakText(cCityText, true, Math.max(0, room - pSoft.measureText("…")), null);
             cCityText = cCityText.substring(0, n).trim() + "…";
         }
-        cStrip.set(ox, flip.bar.bottom + gap, ox + width, flip.bar.bottom + gap + 60 * u);
+        cStrip.set(ox, flip.panel.bottom + gap, ox + width, flip.panel.bottom + gap + 60 * u);
         cStripBase = cStrip.centerY() + Ui.halfCap(pSoft);
     }
 
     private void drawFlipClock(Canvas c) {
         float u = cU;
+        int ink = tone(L_INK, 0xFFFFFFFF);
+        glassCard(c, flip.panel, FlipClock.PANEL_RADIUS * u);
         shadow.setColor(0x59000000);
         flipShadow(c, flip.hour, FlipClock.RADIUS * u);
         flipShadow(c, flip.minute, FlipClock.RADIUS * u);
-        flipShadow(c, flip.bar, FlipClock.BAR_RADIUS * u);
-        flip.draw(c, SystemClock.uptimeMillis());
+        flip.draw(c, SystemClock.uptimeMillis(), ink);
         if (!cSymbol.isEmpty() && !WeatherIcons.draw(getContext(), c, cSymbol, flip.iconX, flip.iconY, flip.iconSize)) {
-            Symbols.draw(getContext(), c, cSymbol, flip.iconX, flip.bar.top + 50 * u, 90 * u, 0xFFFFFFFF);
+            Symbols.draw(getContext(), c, cSymbol, flip.iconX, flip.iconY + 30 * u, 90 * u, ink);
         }
         if (cStrip.isEmpty()) return;
         glassCard(c, cStrip, cStrip.height() / 2);
-        int soft = tone(L_INK, 0xFFFFFFFF);
-        pSoft.setColor(soft);
+        pSoft.setColor(ink);
         float mid = cStripBase - Ui.halfCap(pSoft);
         if (cWxPin > 0) {
-            WeatherIcons.pin(getContext(), c, cStrip.left + 39 * u, mid, 23 * u, soft);
+            WeatherIcons.pin(getContext(), c, cStrip.left + 39 * u, mid, 23 * u, ink);
             c.drawText(cCityText, cStrip.left + 28 * u + cWxPin, cStripBase, pSoft);
         }
         if (!cNoteText.isEmpty()) {
             float x = cStrip.right - 28 * u - pSoft.measureText(cNoteText);
-            Symbols.draw(getContext(), c, "bedtime", x - cNoteSym + (cNoteSym - 10 * u) / 2, mid, 23 * u, soft);
+            Symbols.draw(getContext(), c, "bedtime", x - cNoteSym + (cNoteSym - 10 * u) / 2, mid, 23 * u, ink);
             c.drawText(cNoteText, x, cStripBase, pSoft);
         }
     }

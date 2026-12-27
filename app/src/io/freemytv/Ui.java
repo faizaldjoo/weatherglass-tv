@@ -224,7 +224,7 @@ final class Ui {
         return new SimpleDateFormat("EEEE, MMMM", indo ? ID : en ? Locale.US : locale()).format(new Date(now));
     }
 
-    /** "Sun, Dec 27", for the flip clock's bar. */
+    /** "Sun, Dec 27", for the flip clock. */
     static String shortDate(long now) {
         return new SimpleDateFormat(en && !indo ? "EEE, MMM d" : de ? "EEE, d. MMM" : "EEE, d MMM", indo ? ID : en ? Locale.US : locale()).format(new Date(now));
     }
