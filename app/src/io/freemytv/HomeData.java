@@ -514,14 +514,14 @@ final class HomeData {
         if (code < 0) return "";
         if (Ui.indo) {
             if (code == 0) return "Cerah";
-            if (code == 1) return "Cerah berawan";
-            if (code == 2) return "Berawan sebagian";
+            if (code == 1) return "Cerah";
+            if (code == 2) return "Cerah berawan";
             if (code == 3) return "Berawan";
             if (code == 45 || code == 48) return "Kabut";
             if (code >= 51 && code <= 57) return "Gerimis";
             if (code == 65 || code == 67 || code == 82) return "Hujan lebat";
             if (code >= 71 && code <= 77 || code == 85 || code == 86) return "Salju";
-            if (code >= 95) return "Badai petir";
+            if (code >= 95) return "Hujan petir";
             return "Hujan";
         }
         if (Ui.en) {

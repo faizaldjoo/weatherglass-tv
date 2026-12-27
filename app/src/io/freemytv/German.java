@@ -8,6 +8,7 @@ final class German {
         switch (english) {
             case "APPEARANCE": return "AUSSEHEN";
             case "Light or dark, the clock widget and the glass belong to the live wallpaper: this theme is always dark, with transparent glass.": return "Hell oder dunkel, das Uhr-Widget und das Glas gehören zum Live-Hintergrund: dieses Design ist immer dunkel, mit transparentem Glas.";
+            case "Free up memory": return "Speicher freigeben";
             case "Clock style": return "Uhrenstil";
             case "Flip clock": return "Klappzahlenuhr";
             case "Scenery": return "Landschaft";

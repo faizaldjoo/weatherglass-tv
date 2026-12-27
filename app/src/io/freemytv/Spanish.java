@@ -8,6 +8,7 @@ final class Spanish {
         switch (english) {
             case "APPEARANCE": return "APARIENCIA";
             case "Light or dark, the clock widget and the glass belong to the live wallpaper: this theme is always dark, with transparent glass.": return "Claro u oscuro, el widget del reloj y el cristal son del fondo animado: este tema es siempre oscuro, con cristal transparente.";
+            case "Free up memory": return "Liberar memoria";
             case "Clock style": return "Estilo del reloj";
             case "Flip clock": return "Reloj de láminas";
             case "Scenery": return "Paisaje";

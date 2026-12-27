@@ -907,7 +907,7 @@ final class Recs {
     private static final String[] LIST_NAMES = {"Populares", "Em cartaz", "Em breve", "Mais bem avaliados"};
     private static final String[] LIST_NAMES_RU = {"Популярные", "Сейчас в кино", "Скоро", "Лучшие"};
     private static final String[] LIST_NAMES_EN = {"Popular", "Now Playing", "Upcoming", "Top Rated"};
-    private static final String[] LIST_NAMES_ID = {"Populer", "Tayang", "Segera", "Terbaik"};
+    private static final String[] LIST_NAMES_ID = {"Populer", "Sedang Tayang", "Segera Tayang", "Terbaik"};
     private static final String[] LIST_NAMES_ES = {"Populares", "En cines", "Próximamente", "Mejor valoradas"};
     private static final String[] LIST_NAMES_DE = {"Beliebt", "Im Kino", "Demnächst", "Bestbewertet"};
 

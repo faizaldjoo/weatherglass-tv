@@ -1956,7 +1956,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private void drawPrayers(Canvas c, RectF r) {
         float x = r.left + 34 * k, right = r.right - 34 * k;
-        c.drawText("Prayer Times", x, r.top + 54 * k, cardTitle);
+        c.drawText(Ui.indo ? "Jadwal Sholat" : "Prayer Times", x, r.top + 54 * k, cardTitle);
         c.drawText(prayerCountdown, right, r.top + 54 * k, cardDimRight);
         float cap = Ui.cap(pricePaint);
         for (int i = 0; i < 5; i++) {
@@ -2083,7 +2083,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             weatherTitle = Prefs.city().isEmpty() ? Ui.tr("Clima", "Weather") : Prefs.city();
             nowTemp = HomeData.degrees(wx.temp);
             highLow = Ui.ru ? "Макс. " + HomeData.degrees(wx.max) + "   Мин. " + HomeData.degrees(wx.min)
-                    : Ui.indo ? "T:" + HomeData.degrees(wx.max) + "   R:" + HomeData.degrees(wx.min)
+                    : Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "   Min " + HomeData.degrees(wx.min)
                     : Ui.en ? "H:" + HomeData.degrees(wx.max) + "   L:" + HomeData.degrees(wx.min)
                     : Ui.de ? "H:" + HomeData.degrees(wx.max) + "   T:" + HomeData.degrees(wx.min)
                     : "Máx. " + HomeData.degrees(wx.max) + "   Mín. " + HomeData.degrees(wx.min);
@@ -3356,8 +3356,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             cTempText = HomeData.degrees(wx.temp);
             cCondText = HomeData.condition(wx.code, wx.isDay);
             cHlText = (city.isEmpty() ? "" : city + "     ")
-                    + (Ui.indo ? "T " : Ui.de ? "H " : Ui.en ? "H " : "Máx. ") + HomeData.degrees(wx.max) + "  "
-                    + (Ui.indo ? "R " : Ui.de ? "T " : Ui.en ? "L " : "Mín. ") + HomeData.degrees(wx.min);
+                    + (Ui.indo ? "Maks " : Ui.de ? "H " : Ui.en ? "H " : "Máx. ") + HomeData.degrees(wx.max) + "  "
+                    + (Ui.indo ? "Min " : Ui.de ? "T " : Ui.en ? "L " : "Mín. ") + HomeData.degrees(wx.min);
             cSymbol = Symbols.weather(wx.code, wx.isDay);
             cSymSize = iconH;
             float pin = city.isEmpty() ? 0 : 23 * u + 10 * u;
@@ -3738,7 +3738,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             weatherLineLanguage = Ui.language;
             weatherLine = HomeData.degrees(wx.temp) + "  " + HomeData.condition(wx.code, wx.isDay) + "   "
                     + (Ui.ru ? "Макс. " + HomeData.degrees(wx.max) + "  Мин. " + HomeData.degrees(wx.min)
-                    : Ui.indo ? "T:" + HomeData.degrees(wx.max) + "  R:" + HomeData.degrees(wx.min)
+                    : Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "  Min " + HomeData.degrees(wx.min)
                     : Ui.en ? "H:" + HomeData.degrees(wx.max) + "  L:" + HomeData.degrees(wx.min)
                     : Ui.de ? "H:" + HomeData.degrees(wx.max) + "  T:" + HomeData.degrees(wx.min)
                     : "Máx. " + HomeData.degrees(wx.max) + "  Mín. " + HomeData.degrees(wx.min));
@@ -3782,7 +3782,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         long left = Math.max(0, (prayerNextAt - now + 59_999) / 60_000);
         String h = Ui.indo ? " jam " : " h ", m = Ui.indo ? " menit" : " min";
         String in = left >= 60 ? (left / 60) + h + (left % 60) + m : left + m;
-        prayerCountdown = Ui.tr("em ", "in ") + in;
+        prayerCountdown = Ui.indo ? in + " lagi" : Ui.tr("em ", "in ") + in;
         prayerLine = PrayerTimes.name((int) next[0]) + " " + clock24(prayerNextAt) + "  ·  " + prayerCountdown;
         return true;
     }

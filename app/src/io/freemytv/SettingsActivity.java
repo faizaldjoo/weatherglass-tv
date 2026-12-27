@@ -711,7 +711,7 @@ public class SettingsActivity extends Activity {
             // Under the sections: what the TV is asking for while it switches, or what went wrong.
             float y = (rowTop(SECTIONS - 1) + MAIN_H + 46) * k;
             String error = !switchHint.isEmpty() ? switchHint : state.optString("error");
-            if (working && (busyText.contains("Permitir") || busyText.contains("Allow") || busyText.contains("разрешите"))) {
+            if (working && (busyText.contains("Permitir") || busyText.contains("Allow") || busyText.contains("разрешите") || busyText.contains("Izinkan"))) {
                 wrap(c, Ui.tr("Na TV: marque “Sempre permitir” e aperte OK.", "On the TV: tick “Always allow” and press OK."),
                         (L + INSET) * k, y, new TextPaint(warn), 3);
             } else if (!working && !error.isEmpty()) {
@@ -900,7 +900,7 @@ public class SettingsActivity extends Activity {
         }
 
         private String[] careLabels() {
-            return new String[] {Ui.tr("Liberar memória", "Free memory"), Ui.tr("Limpar caches", "Clear caches"),
+            return new String[] {Ui.tr("Liberar memória", "Free up memory"), Ui.tr("Limpar caches", "Clear caches"),
                 Ui.tr("Reiniciar o Início", "Restart home screen"), Ui.tr("Reiniciar a TV", "Reboot TV")};
         }
 
@@ -1683,7 +1683,7 @@ public class SettingsActivity extends Activity {
                     rowValue.setTextAlign(Paint.Align.RIGHT);
                 } else {
                     rowValue.setColor(blend(0x73FFFFFF, 0x801C1C1E, f));
-                    c.drawText(Ui.tr("Fora", "Off"), right, base, rowValue);
+                    c.drawText(Ui.indo ? "Tidak tampil" : Ui.tr("Fora", "Off"), right, base, rowValue);
                 }
             }
             float y = (rowTop(Math.max(0, rows - 1)) + LIST_H + 40) * k;

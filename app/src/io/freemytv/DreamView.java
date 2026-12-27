@@ -831,7 +831,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
             String symbol = Symbols.weather(wx.code, wx.isDay);
             String now = HomeData.degrees(wx.temp);
             String range = Ui.ru ? "Макс. " + HomeData.degrees(wx.max) + "  Мин. " + HomeData.degrees(wx.min)
-                    : Ui.indo ? "T:" + HomeData.degrees(wx.max) + "  R:" + HomeData.degrees(wx.min)
+                    : Ui.indo ? "Maks " + HomeData.degrees(wx.max) + "  Min " + HomeData.degrees(wx.min)
                     : Ui.en ? "H:" + HomeData.degrees(wx.max) + "  L:" + HomeData.degrees(wx.min)
                     : Ui.de ? "H:" + HomeData.degrees(wx.max) + "  T:" + HomeData.degrees(wx.min)
                     : "Máx. " + HomeData.degrees(wx.max) + "  Mín. " + HomeData.degrees(wx.min);
@@ -962,9 +962,9 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         }
         prayerNext = next[1] == today[(int) next[0]] ? (int) next[0] : 0;   // after Isha: tomorrow's Fajr
         long left = Math.max(0, (next[1] - now + 59_999) / 60_000);
-        prayerLine = PrayerTimes.name((int) next[0]) + " " + Ui.clock(next[1]) + "  ·  " + Ui.tr("em ", "in ")
+        prayerLine = PrayerTimes.name((int) next[0]) + " " + Ui.clock(next[1]) + "  ·  " + (Ui.indo ? "" : Ui.tr("em ", "in "))
                 + (left >= 60 ? (left / 60) + (Ui.indo ? " jam " : " h ") + (left % 60) + (Ui.indo ? " menit" : " min")
-                : left + (Ui.indo ? " menit" : " min"));
+                : left + (Ui.indo ? " menit" : " min")) + (Ui.indo ? " lagi" : "");
     }
 
     /** The caption for the time of day, on the wallpaper's day. */
@@ -1038,7 +1038,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         iName.setColor(fg);
         if (!city.isEmpty()) c.drawText(city, 1840 * k - iName.measureText(city), 984 * k, iName);
         if (weather) {
-            String line = condition + "  ·  " + HomeData.degrees(wx.temp) + "  ·  H " + HomeData.degrees(wx.max) + "  L " + HomeData.degrees(wx.min);
+            String line = condition + "  ·  " + HomeData.degrees(wx.temp) + (Ui.indo ? "  ·  Maks " : "  ·  H ") + HomeData.degrees(wx.max) + (Ui.indo ? "  Min " : "  L ") + HomeData.degrees(wx.min);
             iSmall.setColor(dim);
             c.drawText(line, 1840 * k - iSmall.measureText(line), 1030 * k, iSmall);
         }

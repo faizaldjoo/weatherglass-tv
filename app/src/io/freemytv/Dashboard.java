@@ -633,7 +633,7 @@ final class Dashboard {
             case "Send": return Ui.tr("Enviar", "Send");
             case "a search, a password": return Ui.tr("uma busca, uma senha", "a search, a password");
             case "when the TV feels slow": return Ui.tr("quando a TV parece lenta", "when the TV feels slow");
-            case "Free memory": return Ui.tr("Liberar memória", "Free memory");
+            case "Free memory": return Ui.tr("Liberar memória", "Free up memory");
             case "stops apps in the background": return Ui.tr("fecha os apps em segundo plano", "stops apps in the background");
             case "Clear caches": return Ui.tr("Limpar caches", "Clear caches");
             case "Restart home screen": return Ui.tr("Reiniciar o Início", "Restart home screen");

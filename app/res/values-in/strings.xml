@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_key_service">Membuat tombol aplikasi di remote (Netflix, YouTube, Prime Video, TCL Channel) membuka aplikasi yang Anda pilih di Weatherglass TV, dari aplikasi mana pun. Layanan ini hanya membaca tombol tersebut.</string>
+</resources>
