@@ -523,10 +523,20 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private boolean behind;   // the settings drawer is opening over us: keep drawing, the wallpaper stays alive behind it
 
+    // Behind the drawer, except on its Theme page, nothing moves, so the drawer has the GPU to itself: from this moment on
+    // (0: moving), late enough for a scene that has just changed or loaded to finish fading in.
+    private long stillAt;
+
+    void setStill(boolean on) {
+        stillAt = on ? SystemClock.uptimeMillis() + 4000 : 0;
+        wake();
+    }
+
     /** Leaving the front: true if it's only for the settings drawer. */
     boolean staysBehind() {
         if (!behind) return false;
         behind = false;
+        stillAt = Math.max(SystemClock.uptimeMillis(), resumedAt + 5000);
         cancelReorder(true);
         handler.removeCallbacks(holdStart);
         okHeld = holdArmed = false;
@@ -536,7 +546,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** Alive behind the settings drawer, without the hello. */
     void resumeBehind() {
         boolean was = running;
-        resume();
+        resume();   // moving again
         if (!was) waveAt = -1;
     }
 
@@ -578,6 +588,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     void resume() {
         behind = false;
+        setStill(false);
         if (running) {   // it stayed alive behind the settings
             if (sheetOpen) closeSheet();
             return;
@@ -938,7 +949,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             }
             // The sky's own motion, at 20 frames a second (enough for clouds and rain, light on older TVs); not
             // under the All Apps sheet.
-            boolean animating = Prefs.wallpaperMotion() && sheet.value < 0.5f;
+            boolean animating = Prefs.wallpaperMotion() && (stillAt == 0 || up < stillAt) && sheet.value < 0.5f;
             long frame = inkOn() ? InkSky.frameMs(WeatherSky.kind(skyCode())) : 50;
             if (sliding || animating && up - skyDrawnAt >= frame) {
                 sky.invalidate();
@@ -964,7 +975,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 platter.invalidate();
                 status.invalidate();
             }
-            boolean breathing = artTo != null && Prefs.wallpaperMotion() && sheet.value < 0.5f;
+            boolean breathing = artTo != null && Prefs.wallpaperMotion() && (stillAt == 0 || up < stillAt) && sheet.value < 0.5f;
             if (fading || breathing && up - skyDrawnAt >= 50) {
                 sky.invalidate();
                 skyDrawnAt = up;

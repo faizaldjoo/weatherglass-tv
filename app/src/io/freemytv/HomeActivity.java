@@ -24,6 +24,11 @@ public class HomeActivity extends Activity {
         if (shown != null && shown.home != null) shown.home.resumeBehind();
     }
 
+    /** Another page of the settings: the home screen stays as it is behind the drawer. */
+    static void stillBehind() {
+        if (shown != null && shown.home != null) shown.home.setStill(true);
+    }
+
     /** The settings' own screensaver covers the home screen: no need to draw both. */
     static void hideBehind() {
         if (shown != null && shown.home != null) shown.home.pause();

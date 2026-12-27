@@ -155,6 +155,7 @@ public class SettingsActivity extends Activity {
         preview.stop();
         preview = null;
         HomeActivity.showBehind();
+        HomeActivity.stillBehind();
         setContentView(view);
         view.resume();
     }
@@ -1398,6 +1399,7 @@ public class SettingsActivity extends Activity {
                 screen = MAIN;
                 rebootArmed = false;
             }
+            if (screen == MAIN) HomeActivity.stillBehind();
             for (Spring s : pop) s.snap(0);
         }
 
