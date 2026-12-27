@@ -11,6 +11,8 @@ final class Indonesian {
         switch (english) {
             case "APPEARANCE": return "TAMPILAN";
             case "Light or dark, the clock widget and the glass belong to the live wallpaper: this theme is always dark, with transparent glass.": return "Terang atau gelap, widget jam, dan kaca milik wallpaper hidup: tema ini selalu gelap, dengan kaca transparan.";
+            case "Clock style": return "Gaya jam";
+            case "Flip clock": return "Jam flip";
             case "Scenery": return "Pemandangan";
             case "Rice terraces": return "Sawah terasering";
             case "Live wallpaper": return "Wallpaper hidup";

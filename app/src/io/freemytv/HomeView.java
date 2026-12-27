@@ -304,10 +304,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     // The clock layout as liquid-glass cards (like the shelf): a pill with the city and the greeting, then the time,
     // the weather and the date. Laid out when their text changes (cardsLayout), drawn in the hero layer.
     private final RectF cPill = new RectF(), cTime = new RectF(), cWx = new RectF(), cDate = new RectF();
+    private final FlipClock flip = new FlipClock();
+    private final RectF cStrip = new RectF();   // under the flip clock: the city and the next prayer
+    private String cCityText = "";
+    private boolean cFlip;
     private Paint pPill, pTime, pTemp, pCond, pSoft, pNum, pDay;
     private String cPillText = "", cTempText = "", cCondText = "", cHlText = "", cNumText = "", cDayText = "", cNoteText = "", cSymbol = "";
     private float cU, cPillTextX, cPillBase, cWaveX, cTimeX, cTimeBase, cWxX, cTempBase, cCondBase, cHlBase, cSymX, cSymY, cSymSize,
-            cDateX, cNumBase, cDayBase, cNoteBase, cNoteSym, cWxPin;
+            cStripBase, cDateX, cNumBase, cDayBase, cNoteBase, cNoteSym, cWxPin;
     // Frosted glass for the clock cards (Settings → Appearance → Clock glass): the sky, drawn small and blurred, shows
     // through them. Made again every 30 s (the sky moves slowly), on a change of glass or size; a few kB.
     private static final int FROST_DIV = 4;
@@ -955,6 +959,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         boolean waving = !picksOn() && waveAt >= 0 && up - waveAt < Ui.WAVE_MS + 100;
         if (liteOn() && waving) heroLayer.invalidate();
         if (waving) heroLayer.invalidate();
+        // The flip clock's cards turning, for a moment once a minute
+        boolean flipping = skyOn() && Prefs.flipClock() && flip.flipping(up);
+        if (flipping) heroLayer.invalidate();
         // The frosted cards show the sky as it was; every 30 s they take it again
         if (frostAt >= 0 && up - frostAt >= 30_000) {
             heroLayer.invalidate();
@@ -962,7 +969,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
 
         // Busy: something is moving, or the sheet or the drawer is open.
-        boolean busy = waving || rising || tilesMoving || statusMoving || heroMoving || drawerItemsMoving || gridMoving || drawerMoving
+        boolean busy = waving || flipping || rising || tilesMoving || statusMoving || heroMoving || drawerItemsMoving || gridMoving || drawerMoving
                 || sheetMoving || toastFading || heroFading || bgFading || nightMoving || sheetOpen || sheet.value > 0.001f
                 || drawerOpen || drawer.value > 0.001f || toast != null || !toasts.isEmpty() || skyBusy;
         idle = !busy;
@@ -3330,6 +3337,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float ox = MARGIN * k, oy = (L_BUTTON_CY - 36) * k;   // the pill's middle is level with the corner buttons'
         float gap = 20 * u, waveW = 32 * u;
 
+        cFlip = Prefs.flipClock();
+        if (cFlip) {
+            flipLayout(now, wx, weather, prayers, ox, oy, gap, waveW);
+            return;
+        }
+
         // What each card needs, before they are lined up to one width
         cPillText = greetText;
         float pillW = 28 * u + pPill.measureText(cPillText) + 12 * u + waveW + 28 * u;
@@ -3401,14 +3414,81 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         cNoteBase = rowBottom - 30 * u;
     }
 
+    /** The flip clock (Clock style): the greeting pill, the cards and their bar, and a strip with the city and the next prayer. */
+    private void flipLayout(long now, HomeData.Weather wx, boolean weather, boolean prayers, float ox, float oy, float gap, float waveW) {
+        float u = cU, width = FlipClock.WIDTH * u;
+        cPillText = greetText;
+        float text = pPill.measureText(cPillText);
+        cPill.set(ox, oy, ox + Math.max(width, text + waveW + 68 * u), oy + 72 * u);
+        cPillTextX = cPill.centerX() - (text + 12 * u + waveW) / 2;
+        cPillBase = cPill.centerY() + Ui.halfCap(pPill);
+        cWaveX = cPillTextX + text + 12 * u;
+
+        flip.layout(u, ox, cPill.bottom + gap);
+        flip.time(clockText, SystemClock.uptimeMillis(), Prefs.wallpaperMotion());
+        cSymbol = weather ? Symbols.weather(wx.code, wx.isDay) : "";
+        flip.text(Ui.shortDate(now), weather ? HomeData.condition(wx.code, wx.isDay) : "", weather ? HomeData.degrees(wx.temp) : "",
+                weather ? HomeData.degrees(wx.max) + "/" + HomeData.degrees(wx.min) : "");
+
+        cCityText = !weather ? "" : Prefs.city().isEmpty() ? Config.CITY : Prefs.city();
+        cNoteText = prayers ? prayerLine : "";
+        cNoteSym = prayers ? Symbols.width(getContext(), "bedtime", 23 * u) + 10 * u : 0;
+        cWxPin = cCityText.isEmpty() ? 0 : 33 * u;
+        if (cCityText.isEmpty() && cNoteText.isEmpty()) {
+            cStrip.setEmpty();
+            return;
+        }
+        // Both on one line: a long city's name is cut
+        float room = width - 56 * u - cWxPin - (prayers ? cNoteSym + pSoft.measureText(cNoteText) + 30 * u : 0);
+        if (pSoft.measureText(cCityText) > room) {
+            int n = pSoft.breakText(cCityText, true, Math.max(0, room - pSoft.measureText("…")), null);
+            cCityText = cCityText.substring(0, n).trim() + "…";
+        }
+        cStrip.set(ox, flip.bar.bottom + gap, ox + width, flip.bar.bottom + gap + 60 * u);
+        cStripBase = cStrip.centerY() + Ui.halfCap(pSoft);
+    }
+
+    private void drawFlipClock(Canvas c) {
+        float u = cU;
+        shadow.setColor(0x59000000);
+        flipShadow(c, flip.hour, FlipClock.RADIUS * u);
+        flipShadow(c, flip.minute, FlipClock.RADIUS * u);
+        flipShadow(c, flip.bar, FlipClock.BAR_RADIUS * u);
+        flip.draw(c, SystemClock.uptimeMillis());
+        if (!cSymbol.isEmpty() && !WeatherIcons.draw(getContext(), c, cSymbol, flip.iconX, flip.iconY, flip.iconSize)) {
+            Symbols.draw(getContext(), c, cSymbol, flip.iconX, flip.bar.top + 50 * u, 90 * u, 0xFFFFFFFF);
+        }
+        if (cStrip.isEmpty()) return;
+        glassCard(c, cStrip, cStrip.height() / 2);
+        int soft = tone(L_INK, 0xFFFFFFFF);
+        pSoft.setColor(soft);
+        float mid = cStripBase - Ui.halfCap(pSoft);
+        if (cWxPin > 0) {
+            WeatherIcons.pin(getContext(), c, cStrip.left + 39 * u, mid, 23 * u, soft);
+            c.drawText(cCityText, cStrip.left + 28 * u + cWxPin, cStripBase, pSoft);
+        }
+        if (!cNoteText.isEmpty()) {
+            float x = cStrip.right - 28 * u - pSoft.measureText(cNoteText);
+            Symbols.draw(getContext(), c, "bedtime", x - cNoteSym + (cNoteSym - 10 * u) / 2, mid, 23 * u, soft);
+            c.drawText(cNoteText, x, cStripBase, pSoft);
+        }
+    }
+
+    private void flipShadow(Canvas c, RectF r, float radius) {
+        tmp.set(r);
+        tmp.offset(0, 8 * cU);
+        shadows.draw(c, tmp, radius, SHADOW_BLUR * k, shadow);
+    }
+
     /** The clock layout: the greeting pill, the clock card, and the weather and date cards, on the shelf's glass. */
     private void drawClockCards(Canvas c) {
         cardsLayout();
         float u = cU;
         glassCard(c, cPill, cPill.height() / 2);
-        glassCard(c, cTime, 44 * u);
-        if (!cWx.isEmpty()) glassCard(c, cWx, 40 * u);
-        glassCard(c, cDate, 40 * u);
+        if (!cFlip) glassCard(c, cTime, 44 * u);
+        if (cFlip) drawFlipClock(c);
+        else if (!cWx.isEmpty()) glassCard(c, cWx, 40 * u);
+        if (!cFlip) glassCard(c, cDate, 40 * u);
 
         int fg = tone(L_INK, 0xFFFFFFFF), soft = tone(L_DIM, 0xC2FFFFFF);
         pPill.setColor(fg);
@@ -3419,6 +3499,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.rotate(Ui.waveAngle(SystemClock.uptimeMillis() - waveAt), hcx - hs * 0.15f, hcy + hs * 0.35f);
         WeatherIcons.wave(getContext(), c, hcx, hcy, hs, fg);
         c.restore();
+        if (cFlip) return;
 
         pTime.setColor(fg);
         c.drawText(clockText, cTimeX, cTimeBase, pTime);

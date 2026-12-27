@@ -112,6 +112,10 @@ final class Prefs {
 
     static void setGlass(String v) { put("glass", v); }
 
+    /** The live wallpaper's clock: "flip" (split-flap cards over a dark bar) or "glass" (the glass cards). */
+    static boolean flipClock() { return !sp().getString("clockStyle", "flip").equals("glass"); }
+    static void setFlipClock(boolean on) { put("clockStyle", on ? "flip" : "glass"); }
+
     /** textSize() as a scale of the original (large) layout. */
     static float textScale() {
         String v = textSize();

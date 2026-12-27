@@ -15,6 +15,8 @@ final class Russian {
         switch (english) {
             case "APPEARANCE": return "ВНЕШНИЙ ВИД";
             case "Light or dark, the clock widget and the glass belong to the live wallpaper: this theme is always dark, with transparent glass.": return "Светлая или тёмная, виджет часов и стекло относятся к живым обоям: эта тема всегда тёмная, со стеклом прозрачным.";
+            case "Clock style": return "Стиль часов";
+            case "Flip clock": return "Перекидные часы";
             case "Scenery": return "Пейзаж";
             case "Ink mountains": return "Горы тушью";
             case "Rice terraces": return "Рисовые террасы";

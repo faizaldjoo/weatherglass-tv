@@ -297,12 +297,12 @@ public class SettingsActivity extends Activity {
         /** Appearance, Wallpaper and Widgets: which Home Settings rows each one shows, in its order. */
         private int[] sectionRows() {
             if (section == S_APPEARANCE) return new int[] {NAME_ROW, 0, 1, 3};
-            // Theme: the live wallpaper has its scenery, its motion, the sky preview, and its own look (light or dark, the clock
-            // widget's size, the glass); Movie only its motion (the artwork's slow breathing); Lite nothing else
+            // Theme: the live wallpaper has its scenery, its motion, the sky preview, and its own look (light or
+            // dark, the clock's style and size, the glass); Movie only its motion (the artwork's slow breathing); Lite nothing else
             // The TMDB key last in every theme: Movie needs it, and so do the screensaver's photos
             if (section == S_WALLPAPER) return Prefs.lite() ? new int[] {WALLPAPER_ROW, TMDB_ROW}
                     : Prefs.wallpaper().equals("photos") ? new int[] {WALLPAPER_ROW, MOTION_ROW, TMDB_ROW}
-                    : new int[] {WALLPAPER_ROW, SCENE_ROW, MOTION_ROW, SKY_WEATHER_ROW, SKY_TIME_ROW, 2, TEXT_ROW, GLASS_ROW, TMDB_ROW};
+                    : new int[] {WALLPAPER_ROW, SCENE_ROW, MOTION_ROW, SKY_WEATHER_ROW, SKY_TIME_ROW, 2, STYLE_ROW, TEXT_ROW, GLASS_ROW, TMDB_ROW};
             int coins = settingLabels().length - COIN_ROWS;
             int[] r = new int[7 + coins];
             r[0] = 4;
@@ -1262,7 +1262,7 @@ public class SettingsActivity extends Activity {
          */
         private static final int WALLPAPER_ROW = 5, MOTION_ROW = 6, SKY_WEATHER_ROW = 7, SKY_TIME_ROW = 8,
                 CITY_ROW = 9, QUOTES_ROW = 10, TEXT_ROW = 11, NAME_ROW = 12, CAMERA_ROW = 13, CAMERA_URL_ROW = 14, GLASS_ROW = 15,
-                TMDB_ROW = 16, RATES_ROW = 17, PRAYER_ROW = 18, SCENE_ROW = 19, COIN_ROWS = 20;
+                TMDB_ROW = 16, RATES_ROW = 17, PRAYER_ROW = 18, SCENE_ROW = 19, STYLE_ROW = 20, COIN_ROWS = 21;
 
         /** Rows whose value is typed (OK opens the keyboard): the city, the name, the camera's address, the TMDB key, the rates. */
         private static boolean isTyped(int row) {
@@ -1296,6 +1296,7 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Moedas", "Currencies"));
             l.add(Ui.tr("Horários de oração", "Prayer times"));
             l.add(Ui.tr("Paisagem", "Scenery"));
+            l.add(Ui.tr("Estilo do relógio", "Clock style"));
             if (HomeData.RATES) {
                 for (int i = 0; i < HomeData.RATE_CODES.length; i++) l.add(HomeData.coinName(i));
             } else {
@@ -1323,6 +1324,7 @@ public class SettingsActivity extends Activity {
             v[WALLPAPER_ROW] = wp.equals("photos") ? Ui.tr("Filme", "Movie") : wp.equals("lite") ? "Lite"
                     : Ui.tr("Papel de parede vivo", "Live wallpaper");
             v[SCENE_ROW] = Prefs.scene().equals("terraces") ? Ui.tr("Terraços de arroz", "Rice terraces") : Ui.tr("Montanhas a nanquim", "Ink mountains");
+            v[STYLE_ROW] = Prefs.flipClock() ? Ui.tr("Cartões que viram", "Flip clock") : Ui.tr("Vidro", "Glass");
             v[MOTION_ROW] = onOff(Prefs.wallpaperMotion());
             String[] weathers = {Ui.tr("Ao vivo", "Live"), Ui.tr("Céu limpo", "Clear"), Ui.tr("Parcialmente nublado", "Partly cloudy"),
                 Ui.tr("Nublado", "Cloudy"), Ui.tr("Garoa", "Drizzle"), Ui.tr("Chuva", "Rain"), Ui.tr("Tempestade", "Thunderstorm"), Ui.tr("Névoa", "Haze")};
@@ -1427,6 +1429,7 @@ public class SettingsActivity extends Activity {
                     break;
                 }
                 case SCENE_ROW: Prefs.setScene(Prefs.scene().equals("ink") ? "terraces" : "ink"); break;
+                case STYLE_ROW: Prefs.setFlipClock(!Prefs.flipClock()); break;
                 case MOTION_ROW: Prefs.setWallpaperMotion(!Prefs.wallpaperMotion()); break;
                 case SKY_WEATHER_ROW: {
                     int at = java.util.Arrays.asList(Prefs.SKY_WEATHERS).indexOf(Prefs.skyWeather());
