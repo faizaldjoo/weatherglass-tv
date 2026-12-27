@@ -39,7 +39,7 @@ final class FlipClock {
     void layout(float unit, float x, float y) {
         u = unit;
         if (digits == null) {
-            digits = Ui.numbers(Ui.displayMedium, 100, 0xFF000000);
+            digits = Ui.text(Ui.displayMedium, 100, 0xFF000000);   // not fixed-width: that 1 has a foot
             digits.setTextScaleX(NARROW);
             digits.setTextAlign(Paint.Align.CENTER);
             big = Ui.numbers(Ui.light, 100, 0xFFFFFFFF);
