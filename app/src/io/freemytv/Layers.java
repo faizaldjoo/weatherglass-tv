@@ -114,6 +114,9 @@ final class Layers {
     /** How far down image `i`, drawn with its corner at `y`, is still see-through somewhere (px on screen). */
     float solidFrom(int i, float y) { return y + (on[i].solidFrom + 1) * stretch(i); }
 
+    /** Draws image `i` over `dst`. */
+    void draw(Canvas c, int i, RectF dst, Paint paint) { on[i].draw(c, dst, paint); }
+
     Bitmap get(int i, Canvas c) { return on[i].on(c); }
 
     /** The size image `i` is drawn at, in its own px: 1 when it loaded at the screen's size. */

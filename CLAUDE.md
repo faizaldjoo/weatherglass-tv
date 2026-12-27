@@ -207,6 +207,8 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
 - The sceneries' images are `SceneImage`s: the pixels only on the GPU, plus a sixteenth of them for the frosted glass, which is painted
   off screen (a hardware bitmap can't be drawn there). Load new art through it (or `Layers`), or it is in memory twice. Draw it with
   `SceneImage.draw`, which leaves out the see-through parts: the GPU pays for clear pixels too.
+  On Android 10 and 11 at 1080p (`HomeView.skyScale`) the live scene is drawn at 720p into a layer of its own (`drawScene`), 30 times a second
+  while it slides: InkSky's px are the layer's there, not the screen's (`sceneLight` converts them).
 - *Theme* in Settings is tried on live: `Prefs.startTrial` keeps its choices in memory (`LOOK`), the home screen stays alive behind the
   drawer (`HomeActivity.showBehind`, `restyle`), and Back asks Apply or Discard. Only Apply saves; a new Theme row goes in `LOOK` too.
 - After any change, `./build.sh` must end with `Built FreeMyTV.apk`.

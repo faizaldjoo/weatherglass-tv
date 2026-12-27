@@ -106,6 +106,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** The live weather sky behind everything (Home Settings > Wallpaper), in place of the picks' photos. */
     private final WeatherSky weatherSky = new WeatherSky();
     private final InkSky inkSky = new InkSky(weatherSky);
+    /**
+     * Android 10 and 11 at 1080p: the live wallpaper is drawn at 720p into a layer of its own and stretched, at 30 frames a second while it
+     * slides; the clock, the texts and the shelf stay at the screen's size. Two TVs with a Mali-G31 needed ~25 ms a frame without it.
+     */
+    private float skyScale = 1;
+    private final Recording skyLayer = Recording.create("sky");
+    private boolean skyLayerOn, skyReuse;   // its layer holds a frame; only the veil over it changes: that frame does
+    private boolean skyOwed;                // the last step of a slide wasn't drawn yet
     private int inkGlass;   // the glass color last set for the ink wallpaper
     private float skyParallax, skyParallaxTarget;
     /** The sky's own day ⇄ night (sunset to sunrise): a rainy day turns the text white, but the sky stays a day sky. */
@@ -484,9 +492,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         toastLayer = new Layer(a, TOAST);
         inkSky.onArt = () -> post(() -> {   // the terraces or the forest have loaded: the frosted glass takes them too
             frostStale = true;
+            skyLayerOn = false;
             sky.invalidate();
             platter.invalidate();
             status.invalidate();
+            heroLayer.invalidate();
         });
         // Hardware layers on the GPU: only the one that changed is redrawn; moving, fading and scaling stay cheap.
         // Not on Android 9 to 11: on older GPUs (a Mi Box 3's Mali-450) redrawing and compositing a big layer on every
@@ -632,6 +642,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         okHeld = holdArmed = false;
         Choreographer.getInstance().removeFrameCallback(this);
         inkSky.release();   // the mountains' memory (the screensaver draws its own)
+        skyLayer.release();
+        skyLayerOn = false;
         handler.removeCallbacks(tick);
         handler.removeCallbacks(reloadSoon);
         handler.removeCallbacks(deckNext);
@@ -817,8 +829,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         k = w / 1920f;
         screen.set(0, 0, w, h);
         scene.setSize(w, h);
-        weatherSky.setSize(w, h);
-        inkSky.setSize(w, h);
+        skyLayerOn = false;
+        skyScale = Ui.LEGACY && android.os.Build.VERSION.SDK_INT >= 29 && w > 1280 ? 1280f / w : 1;
+        weatherSky.setSize(Math.round(w * skyScale), Math.round(h * skyScale));
+        inkSky.setSize(Math.round(w * skyScale), Math.round(h * skyScale));
         makePaints();
         gridLabels = null;
         clockMinute = -1;
@@ -951,9 +965,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             // under the All Apps sheet.
             boolean animating = Prefs.wallpaperMotion() && (stillAt == 0 || up < stillAt) && sheet.value < 0.5f;
             long frame = inkOn() ? InkSky.frameMs(WeatherSky.kind(skyCode())) : 50;
-            if (sliding || animating && up - skyDrawnAt >= frame) {
+            skyReuse = true;
+            if (sliding && (skyScale == 1 || up - skyDrawnAt >= 28) || skyOwed && !sliding || animating && up - skyDrawnAt >= frame) {
                 sky.invalidate();
                 skyDrawnAt = up;
+                skyOwed = skyReuse = false;
+            } else if (sliding) {
+                skyOwed = true;
             }
             // Sliding or fading needs every frame; a drift alone needs one every 83 ms (50 for rain, 33 for a flag): no need to wake
             // up 60 times a second for it.
@@ -996,6 +1014,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (drawerItemsMoving || drawerDirty || bgFading) drawerLayer.invalidate();
         if (gridMoving || gridDirty) sheetLayer.invalidate();
         if (drawerMoving || bgFading) sky.invalidate();
+        else skyReuse = false;
         if (bgFading || (drawerWasMoving && !drawerMoving)) platter.invalidate();
         if (drawerMoving && frostAt >= 0) {
             // Frosted glass follows the slide frame by frame (a bitmap and a veil: cheap), so it never jumps
@@ -3285,6 +3304,43 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * Background: the first card's photo, heavily blurred and almost white; without it, a light gradient. At night, the
      * same photo almost black (or a dark gradient), drawn on top during the transition.
      */
+    /** The live scene over the whole screen: at skyScale, through its layer (straight on the canvas for the frosted glass). */
+    private void drawScene(Canvas c, long up) {
+        if (skyScale == 1) {
+            inkSky.draw(c, skyCode(), inkHour(), up, skyParallax, Prefs.wallpaperMotion());
+            return;
+        }
+        c.save();
+        c.scale(1 / skyScale, 1 / skyScale);
+        if (c.isHardwareAccelerated()) {
+            int lw = Math.round(w * skyScale), lh = Math.round(h * skyScale);
+            if (!skyReuse || !skyLayerOn) {
+                skyLayer.setPosition(0, 0, lw, lh);
+                skyLayer.setUseCompositingLayer(true, null);
+                Canvas rc = skyLayer.beginRecording(lw, lh);
+                try {
+                    inkSky.draw(rc, skyCode(), inkHour(), up, skyParallax, Prefs.wallpaperMotion());
+                } finally {
+                    skyLayer.endRecording();
+                }
+                skyLayerOn = true;
+            }
+            skyReuse = false;
+            skyLayer.draw(c);
+        } else {
+            inkSky.draw(c, skyCode(), inkHour(), up, skyParallax, Prefs.wallpaperMotion());
+        }
+        c.restore();
+    }
+
+    /** Where the scene's sun or moon is on screen. False: there is none. */
+    private boolean sceneLight() {
+        if (!inkOn() || !inkSky.light(lightAt)) return false;
+        lightAt[0] /= skyScale;
+        lightAt[1] /= skyScale;
+        return true;
+    }
+
     private void drawLightSky(Canvas c) {
         long up = SystemClock.uptimeMillis();
         if (liteOn()) {
@@ -3297,7 +3353,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         if (skyOn()) {
             if (skyNight < 0) skyNight = skyIsNight() ? 1 : 0;
-            if (inkOn()) inkSky.draw(c, skyCode(), inkHour(), up, skyParallax, Prefs.wallpaperMotion());
+            if (inkOn()) drawScene(c, up);
             else weatherSky.draw(c, skyCode(), skyNight, up, skyParallax, Prefs.wallpaperMotion());
             // Drawer open: the same lighter (day) or darker (night) veil as over the photos.
             float veil = skyVeilOff ? 0 : skyVeil();
@@ -3703,7 +3759,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private void lightFrom(RectF r, Matrix m, float part, float max) {
         float cx = r.centerX(), cy = r.centerY();
         float lx = cx, ly = -h;   // from straight above
-        if (inkOn() && inkSky.light(lightAt)) {
+        if (sceneLight()) {
             lx = lightAt[0];
             ly = lightAt[1];
         }
@@ -3721,7 +3777,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * across the card (ink mountains only, when there is a sun or a moon).
      */
     private void lightGlow(Canvas c, RectF r, float radius) {
-        if (!inkOn() || !inkSky.light(lightAt)) return;
+        if (!sceneLight()) return;
         if (glowShader == null) {
             glowShader = new RadialGradient(0, 0, 1, new int[] {0xFFFFFFFF, 0x59FFFFFF, 0x00FFFFFF},
                     new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP);

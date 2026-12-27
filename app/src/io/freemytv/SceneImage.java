@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Build;
@@ -17,14 +18,16 @@ import android.os.Build;
  */
 final class SceneImage {
     final int width, height;
-    /** The first row from which the image is solid all the way down (height: none). */
+    /** The first row from which the image is solid all the way down, but for SIDE px at its sides and foot, which must be off screen (height: none). */
     final int solidFrom;
-    private static final int CELL = 32;
+    private static final int CELL = 32, SIDE = 8;
     private Bitmap screen, small;   // small: null while `screen` can be drawn anywhere
     // The parts that hold something, as rectangles of two triangles each: corners in the image's px, and on screen
     private float[] parts, at;
     private short[] corners;
     private BitmapShader shader;
+    private Rect trim;                    // a shape: the rectangle that holds it (null: all of it)
+    private final RectF inner = new RectF();
 
     /** Takes over `b` (on a worker thread: copying it to the GPU takes a moment). */
     SceneImage(Bitmap b) {
@@ -34,6 +37,7 @@ final class SceneImage {
         screen = b;
         if (b.getConfig() != Bitmap.Config.ARGB_8888 || width * height < 60_000) {
             solidFrom = height;
+            trim = trimmed(b);
             return;
         }
         solidFrom = findParts(b);
@@ -57,6 +61,26 @@ final class SceneImage {
         if (parts != null) shader = new BitmapShader(gpu, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
     }
 
+    /** The rectangle that holds what a mask shows, with a clear pixel around it; null if that is most of it. */
+    private static Rect trimmed(Bitmap b) {
+        if (b.getConfig() != Bitmap.Config.ALPHA_8) return null;
+        int w = b.getWidth(), h = b.getHeight(), left = w, top = h, right = 0, bottom = 0;
+        int[] line = new int[w];
+        for (int y = 0; y < h; y++) {
+            b.getPixels(line, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x++) {
+                if (line[x] >>> 24 == 0) continue;
+                left = Math.min(left, x);
+                right = Math.max(right, x + 1);
+                top = Math.min(top, y);
+                bottom = y + 1;
+            }
+        }
+        if (right == 0) return null;
+        Rect r = new Rect(Math.max(0, left - 1), Math.max(0, top - 1), Math.min(w, right + 1), Math.min(h, bottom + 1));
+        return (long) r.width() * r.height() < w * (long) h * 0.9f ? r : null;
+    }
+
     /** Finds the cells that hold something, joined into rectangles, if leaving the others out is worth it. Returns solidFrom. */
     private int findParts(Bitmap b) {
         int cols = (width + CELL - 1) / CELL, rows = (height + CELL - 1) / CELL, solid = height;
@@ -67,7 +91,7 @@ final class SceneImage {
             b.getPixels(line, 0, width, 0, y, width, 1);
             for (int x = 0; x < width; x++) {
                 int a = line[x] >>> 24;
-                if (a < 255) allSolid = false;
+                if (a < 255 && x >= SIDE && x < width - SIDE && y < height - SIDE) allSolid = false;
                 if (a == 0) continue;
                 // A pixel also shows in its neighbors when the image moves by part of a pixel
                 for (int cy = Math.max(0, y - 1) / CELL; cy <= Math.min(height - 1, y + 1) / CELL; cy++) {
@@ -112,6 +136,12 @@ final class SceneImage {
 
     /** Draws the image over `dst`. */
     void draw(Canvas c, RectF dst, Paint paint) {
+        if (trim != null) {
+            float sx = dst.width() / width, sy = dst.height() / height;
+            inner.set(dst.left + trim.left * sx, dst.top + trim.top * sy, dst.left + trim.right * sx, dst.top + trim.bottom * sy);
+            c.drawBitmap(screen, trim, inner, paint);
+            return;
+        }
         if (shader == null || !c.isHardwareAccelerated()) {
             c.drawBitmap(on(c), null, dst, paint);
             return;

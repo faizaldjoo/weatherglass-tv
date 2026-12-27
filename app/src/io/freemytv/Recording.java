@@ -24,6 +24,8 @@ abstract class Recording {
     abstract void setTranslationX(float x);
     abstract void setTranslationY(float y);
     abstract void draw(Canvas c);
+    /** Lets go of the drawing (and of its layer on the GPU). */
+    abstract void release();
 
     private static final class Node extends Recording {
         private final RenderNode node;
@@ -40,6 +42,7 @@ abstract class Recording {
         @Override void setTranslationX(float x) { node.setTranslationX(x); }
         @Override void setTranslationY(float y) { node.setTranslationY(y); }
         @Override void draw(Canvas c) { c.drawRenderNode(node); }
+        @Override void release() { node.discardDisplayList(); }
     }
 
     private static final class Pic extends Recording {
@@ -64,6 +67,11 @@ abstract class Recording {
         @Override void setAlpha(float a) { alpha = Math.max(0, Math.min(1, a)); }
         @Override void setTranslationX(float x) { tx = x; }
         @Override void setTranslationY(float y) { ty = y; }
+
+        @Override void release() {
+            picture.beginRecording(1, 1);
+            picture.endRecording();
+        }
 
         @Override void draw(Canvas c) {
             if (alpha <= 0.004f) return;
