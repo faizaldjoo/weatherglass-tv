@@ -26,20 +26,21 @@ Modified by xACTDx · English and Bahasa Indonesia
   - **Rice terraces:** five depths that glide as you move, and village windows that light up at night.
   - **Pine forest:** clear under a clear sky and around noon, full of drifting mist for the rest.
 
-  When it rains outside, rain falls at three depths and drops slide down the glass. The clock is a flip clock whose cards turn with the minute, or (*Theme → Clock style*) glass: clock, weather and date on cards that catch the light of the sun or the moon, and *Theme → Panels* is what it all sits on: *Flat* (one see-through color, taken from the scene) or *Transparent* glass. *Sky preview* shows any weather at any hour.
+  When it rains outside, rain falls at three depths, drops slide down the glass, and a few splash on the shelf and on the screensaver's clock. The clock is a flip clock whose cards turn with the minute, or (*Theme → Clock style*) glass: clock, weather and date on cards that catch the light of the sun or the moon, and *Theme → Panels* is what it all sits on: *Transparent* glass or *Flat* (one see-through color, taken from the scene). Both follow the wallpaper, and the text turns white or dark to stay readable. *Sky preview* shows any weather at any hour.
 - **Movie.** With a free [TMDB key](#the-tmdb-key), the home screen becomes a film billboard. Popular, Now Playing, Upcoming and Top Rated sit in one glass pill; the selected film's artwork fills the screen and breathes slowly; its card waits on a deck at the left, with the app it streams on among yours. Popular and Now Playing mix in what's popular and new on Netflix where you live. ← → deal the next card, and left alone the deck deals one by itself every 15 seconds. OK opens the film in its app, or plays the trailer on YouTube when it isn't streaming yet. A story TMDB doesn't have in your language is translated; in Indonesian the titles stay in English, as the films are known. The screensaver shows the same films, labeled by category.
 - **Lite.** For TVs with little memory (the 1 GB sets). An aurora drawn once, the clock as text, the shelf as flat glass, and a screensaver that is the clock on the dimmed aurora, redrawn once a minute. Nothing is loaded for a sky or films, nothing moves on its own, and the home screen sits at 0% CPU.
 
 ### Around the themes
 
 - **A CCTV camera on the shelf.** Give it the camera's RTSP address and it gets its own tile with a still that refreshes every 5 minutes; OK opens it live over the home screen, OK again goes full screen in VLC. It speaks RTSP itself (Digest or Basic login, H.264 or H.265), so cameras Android's player can't log in to still work. See [Connecting a CCTV camera](#connecting-a-cctv-camera).
+- **The weather from where you choose.** Open-Meteo anywhere; in Indonesia, BMKG can set the conditions for your own kelurahan (`bmkg_area`), and *Widgets → Weather source* switches between the two.
 - **Prayer times and exchange rates.** The next prayer on the home screen and today's five in the drawer, with the Indonesian names; up to four currencies priced in yours.
 - **A greeting with your name,** on the home screen and the screensaver, each TV its own.
 - **English and Bahasa Indonesia,** following the TV's language or the one you pick.
 
 ### In your hand
 
-- **Settings as a frosted-glass drawer.** It slides in from the right over the home screen, which stays where it is behind the glass. → opens a section, ← goes back. Home Screen, Screensaver, Appearance, Theme, Widgets, Shelf, Remote Buttons, TV Status, About, TV Settings.
+- **Settings in a drawer.** It slides in from the right over the home screen, which stays where it is behind the glass. → opens a section, ← goes back. Home Screen, Screensaver, Appearance, Theme, Widgets, Shelf, Remote Buttons, TV Status, About, TV Settings.
 - **Try a look before you keep it.** On the Theme page every choice shows right away on the home screen behind the drawer. Going back asks whether to apply it or discard it.
 - **TV Status.** Memory with Weatherglass's own share, storage, how long the TV has been on, the network signal, the TV's CPU; and the care actions for when the TV feels slow: free memory, clear caches, restart the home screen, reboot.
 - **A control page on your Wi‑Fi.** The TV serves its own page at `http://<the TV's address>:8765`: a remote shaped like the TV's, with haptic taps on Android phones; the TV's status; one-tap app launches; the same care actions. Nothing goes through the internet. See [The control page](#the-control-page).
@@ -48,12 +49,21 @@ Modified by xACTDx · English and Bahasa Indonesia
 
 - **No ads.** No sponsored rows, banners or autoplaying promos. Not one.
 - **Fast.** Up to 60 fps, drawn by hand on one Canvas, on the TV's own chip. On Full HD sets with Android 10 and 11 the wallpaper itself is drawn at 720p, which keeps moving around smooth; the clock, the text and the shelf stay in Full HD. The home screen uses a fraction of the stock launcher's memory, and Lite a fraction of that.
-- **Light by day, dark by night,** following your city's real sunset.
+- **Light by day, dark by night,** following your city's real sunset. Over a live wallpaper, the panels take their look from the scene itself.
 - **Safe.** No root. Nothing is uninstalled. One button brings back the factory home screen, and if the new one ever crashes three times in five minutes, it brings itself back.
 
 Everything else is Free My TV's work.
 
 ## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src=".github/screens/home-transparent.jpg" alt="The home screen over the pine forest in the rain, with see-through glass panels: the greeting, a flip clock, the weather, the next prayer, exchange rates and the shelf"><br><sub><b>Transparent panels.</b> Clear glass: the forest shows through.</sub></td>
+<td width="50%"><img src=".github/screens/home-flat.jpg" alt="The same home screen with flat panels, each one a darker see-through color taken from the forest"><br><sub><b>Flat panels.</b> One see-through color, taken from the scene.</sub></td>
+</tr>
+</table>
+
+<sub>The home screen on a TCL TV with Android 11. The greeting's name and the city are changed, and the camera's tile is blurred.</sub>
 
 <table>
 <tr>
@@ -74,7 +84,7 @@ Everything else is Free My TV's work.
 
 <table>
 <tr>
-<td width="50%"><img src=".github/screens/settings-theme.webp" alt="The Theme section of the settings drawer: Theme, Motion, Sky preview, Light or dark, Clock widget, Glass"><br><sub><b>Theme settings.</b> Preview any sky, pick light or dark, the clock's size, flat or clear glass panels. Since 1.2, also the scenery and the clock's style.</sub></td>
+<td width="50%"><img src=".github/screens/settings-theme.webp" alt="The Theme section of the settings drawer: Theme, Motion, Sky preview, Light or dark, Clock widget, Glass"><br><sub><b>Theme settings.</b> Preview any sky and pick the clock's size and the panels. An older picture: the page now also has the scenery and the clock's style, <i>Glass</i> is named <i>Panels</i>, and <i>Light or dark</i> shows only where it has an effect.</sub></td>
 <td width="50%"><img src=".github/screens/movie-popular.webp" alt="Movie theme: Spider-Man: Brand New Day artwork full screen with its card on the deck"><br><sub><b>Movie.</b> The film's artwork fills the screen; its card waits on the deck. OK plays the trailer.</sub></td>
 </tr>
 <tr>
@@ -119,6 +129,8 @@ No building, but you need a computer with adb. Good for trying it: you set every
    ```
    On TCL TVs, also run the `appops` line from the manual way below.
 3. **On the TV**, open *Weatherglass TV* → *Home Screen* → *Weatherglass TV*. Then set your city (*Widgets → City*) and, for the films, your [TMDB key](#the-tmdb-key) (*Theme → TMDB key*).
+
+The newest work in this repository can be ahead of the download: Flat panels, the BMKG weather and the splashes on the shelf came after 1.2.2. Build it yourself (below) to have them now.
 
 A later release installs over this one and keeps your settings. It doesn't install over an app you built yourself, which is signed with your own key.
 
@@ -325,7 +337,7 @@ It's your code, and Claude Code finds its way around it. Try:
 
 - **A plain Android app, no Gradle, no libraries.** [`build.sh`](build.sh) runs aapt2 → javac → d8 → zipalign → apksigner and makes an APK of about 3.5 MB.
 - **It uses the TV's own ADB, from inside the TV.** The app connects to `127.0.0.1:5555` with its own key (that's the *Allow USB debugging?* prompt) and runs the same commands you would: `cmd package set-home-activity`, `settings put secure screensaver_components`, `pm disable-user`. The only thing that listens on the network is the control page, on port 8765 of your own Wi‑Fi, and it takes nothing but its fixed list of keys and actions from a paired phone.
-- **Drawn by hand on one Canvas**, with Android 13 shaders for the frosted glass and the sky (plain fills on Android 9 to 12, with lighter shadows and no GPU layers on 9 to 11 for their older GPUs).
+- **Drawn by hand on one Canvas**, with Android 13 shaders for the glass and the sky (plain fills on Android 9 to 12, with lighter shadows and no GPU layers on 9 to 11 for their older GPUs).
 - **A safety net.** A watchdog in a separate process brings back the stock home screen after three crashes in five minutes, and a boot check keeps your choice after TV updates.
 - **On LG and Samsung, the same design in plain HTML, CSS and JavaScript** ([`web/`](web)), written for the Chromium of older TVs, with no frameworks. [`webos/build.py`](webos/build.py) packs it with `config.properties` into an `.ipk` without LG's tools, and [`webos/install.py`](webos/install.py) installs it through Developer Mode; on LG it lists and opens apps through the TV's own service bus (Luna), as LG's launcher does. [`tizen/build.py`](tizen/build.py) packs the same app into a Samsung `.wgt`, which uses Tizen's web APIs for the apps and the inputs. To preview it on a computer: `python3 webos/build.py --preview`, then open `out/webos/index.html` (a stand-in lists sample apps).
 - **Data** from TMDB (the film lists, which app streams what in your country, trailers), Open-Meteo (forecast, sunrise and sunset), BMKG (the conditions in Indonesia, with `bmkg_area`), optionally Binance (24-hour prices when `show_crypto=true`) or frankfurter.dev (daily exchange rates with `rates`).
