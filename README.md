@@ -11,7 +11,7 @@ Modified by xACTDx · English and Bahasa Indonesia
 
 [GitHub](https://github.com/faizaldjoo/weatherglass-tv) · [Free My TV](https://github.com/simbasjungles/free-my-tv) · [The tour](#the-tour) · [Install](#install) · [Settings](#settings)
 
-<img src=".github/weatherglass-sky.webp" width="880" alt="An animated day on the live wallpaper: sunrise, noon, golden hour, sunset, a rain shower and a starry night, with the clock, greeting and weather changing along">
+<img src=".github/weatherglass-sky.webp" width="880" alt="An animated day over the pine forest live wallpaper: misty sunrise, clear noon, a rain shower with drops sliding down the glass, sunset and a moonlit night, with the flip clock, greeting and weather changing along">
 
 </div>
 
