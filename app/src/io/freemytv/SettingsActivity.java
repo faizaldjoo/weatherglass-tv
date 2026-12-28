@@ -63,7 +63,7 @@ public class SettingsActivity extends Activity {
         homeNight = night;
     }
 
-    /** A touch more color, as frosted glass has (the blur alone greys it). The home screen's frosted glass uses it too. */
+    /** A touch more color, as frosted glass has (the blur alone greys it). */
     static void saturate(int[] px) {
         for (int i = 0; i < px.length; i++) {
             int r = (px[i] >> 16) & 255, g = (px[i] >> 8) & 255, b = px[i] & 255;
@@ -300,7 +300,7 @@ public class SettingsActivity extends Activity {
             switch (s) {
                 case S_HOME: return freeActive() ? "Weatherglass TV" : Ui.tr("Original", "Original");
                 case S_SCREENSAVER: return Ui.tr("Ver agora", "Preview");
-                case S_APPEARANCE: return v[2];
+                case S_APPEARANCE: return Prefs.themeOffered() ? v[2] : "";
                 case S_WALLPAPER: return v[WALLPAPER_ROW];
                 default: return "";
             }
@@ -314,17 +314,20 @@ public class SettingsActivity extends Activity {
             // The TMDB key last in every theme: Movie needs it, and so do the screensaver's photos
             if (section == S_WALLPAPER) return Prefs.lite() ? new int[] {WALLPAPER_ROW, TMDB_ROW}
                     : Prefs.wallpaper().equals("photos") ? new int[] {WALLPAPER_ROW, MOTION_ROW, TMDB_ROW}
-                    : new int[] {WALLPAPER_ROW, SCENE_ROW, MOTION_ROW, SKY_WEATHER_ROW, SKY_TIME_ROW, 2, STYLE_ROW, TEXT_ROW, GLASS_ROW, TMDB_ROW};
+                    : Prefs.themeOffered() ? new int[] {WALLPAPER_ROW, SCENE_ROW, MOTION_ROW, SKY_WEATHER_ROW, SKY_TIME_ROW, 2, STYLE_ROW, TEXT_ROW, GLASS_ROW, TMDB_ROW}
+                    : new int[] {WALLPAPER_ROW, SCENE_ROW, MOTION_ROW, SKY_WEATHER_ROW, SKY_TIME_ROW, STYLE_ROW, TEXT_ROW, GLASS_ROW, TMDB_ROW};
             int coins = settingLabels().length - COIN_ROWS;
-            int[] r = new int[7 + coins];
-            r[0] = 4;
-            r[1] = CITY_ROW;
-            r[2] = PRAYER_ROW;
-            r[3] = QUOTES_ROW;
-            r[4] = RATES_ROW;
-            for (int i = 0; i < coins; i++) r[5 + i] = COIN_ROWS + i;
-            r[5 + coins] = CAMERA_ROW;
-            r[6 + coins] = CAMERA_URL_ROW;
+            int n = 0;
+            int[] r = new int[(Bmkg.offered() ? 8 : 7) + coins];
+            r[n++] = 4;
+            r[n++] = CITY_ROW;
+            if (Bmkg.offered()) r[n++] = SOURCE_ROW;
+            r[n++] = PRAYER_ROW;
+            r[n++] = QUOTES_ROW;
+            r[n++] = RATES_ROW;
+            for (int i = 0; i < coins; i++) r[n++] = COIN_ROWS + i;
+            r[n++] = CAMERA_ROW;
+            r[n] = CAMERA_URL_ROW;
             return r;
         }
 
@@ -333,7 +336,7 @@ public class SettingsActivity extends Activity {
             int[] rows = sectionRows();
             int row = local < rows.length ? rows[local] : -1;
             if (section == S_WALLPAPER && row == SKY_WEATHER_ROW) return Ui.tr("PRÉVIA DO CÉU", "SKY PREVIEW");
-            if (section == S_WALLPAPER && row == 2) return Ui.tr("APARÊNCIA", "APPEARANCE");
+            if (section == S_WALLPAPER && row == (Prefs.themeOffered() ? 2 : STYLE_ROW)) return Ui.tr("APARÊNCIA", "APPEARANCE");
             if (section == S_WALLPAPER && row == TMDB_ROW) return Ui.tr("RECOMENDAÇÕES", "RECOMMENDATIONS");
             if (section == S_WIDGETS && row == 4) return Ui.tr("CLIMA", "WEATHER");
             if (section == S_WIDGETS && row == QUOTES_ROW) return HomeData.RATES ? Ui.tr("CÂMBIO", "EXCHANGE RATES") : Ui.tr("COTAÇÕES", "QUOTES");
@@ -539,11 +542,11 @@ public class SettingsActivity extends Activity {
             layouts.clear();
         }
 
-        /** Night (black glass) or day (grey glass): as the home screen was, else the theme, else the hour. */
+        /** Night (black glass) or day (grey glass): the theme picked for a live scene, else as the home screen was, else the hour. */
         private boolean night() {
             Boolean home = homeNight;
-            if (home != null) return home;
             String theme = Prefs.theme();
+            if (home != null && (theme.equals("auto") || !Prefs.liveScene())) return home;
             if (theme.equals("dark")) return true;
             if (theme.equals("light")) return false;
             java.util.Calendar now = java.util.Calendar.getInstance();
@@ -1085,7 +1088,7 @@ public class SettingsActivity extends Activity {
 
             y += 64 * k;
             c.drawText(Ui.tr("SOBRE", "ABOUT"), x, y, header);
-            c.drawText(versionName(getContext()), x, y + 40 * k, notice);
+            c.drawText(versionName(getContext()) + "  ·  " + Ui.tr("Clima: ", "Weather: ") + (Bmkg.area().isEmpty() ? "" : "BMKG, ") + "Open-Meteo", x, y + 40 * k, notice);
             c.drawText(Ui.tr("Modificado por xACTDx", "Modified by xACTDx"), x, y + 74 * k, notice);
             c.drawText(Ui.tr("Baseado no Free My TV, de simbasjungles · Licença MIT",
                     "Based on Free My TV by simbasjungles · MIT License"), x, y + 108 * k, hint);
@@ -1412,13 +1415,13 @@ public class SettingsActivity extends Activity {
          */
         private static final int WALLPAPER_ROW = 5, MOTION_ROW = 6, SKY_WEATHER_ROW = 7, SKY_TIME_ROW = 8,
                 CITY_ROW = 9, QUOTES_ROW = 10, TEXT_ROW = 11, NAME_ROW = 12, CAMERA_ROW = 13, CAMERA_URL_ROW = 14, GLASS_ROW = 15,
-                TMDB_ROW = 16, RATES_ROW = 17, PRAYER_ROW = 18, SCENE_ROW = 19, STYLE_ROW = 20, COIN_ROWS = 21;
+                TMDB_ROW = 16, RATES_ROW = 17, PRAYER_ROW = 18, SCENE_ROW = 19, STYLE_ROW = 20, SOURCE_ROW = 21, COIN_ROWS = 22;
 
         /** Rows whose value is typed (OK opens the keyboard): the city, the name, the camera's address, the TMDB key, the rates. */
         private static boolean isTyped(int row) {
             return row == CITY_ROW || row == NAME_ROW || row == CAMERA_URL_ROW || row == TMDB_ROW || row == RATES_ROW;
         }
-        private static final String[] TEXT_SIZES = {"small", "medium", "large"}, GLASSES = {"frosted", "clear"};
+        private static final String[] TEXT_SIZES = {"small", "medium", "large"}, GLASSES = {"flat", "clear"};
 
         private boolean dollar() {
             return "BRL".equalsIgnoreCase(Config.CURRENCY.trim());
@@ -1441,12 +1444,13 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Seu nome", "Your name"));
             l.add(Ui.tr("Câmera de segurança", "CCTV camera"));
             l.add(Ui.tr("Endereço da câmera", "Camera address"));
-            l.add(Ui.tr("Vidro", "Glass"));
+            l.add(Ui.tr("Painéis", "Panels"));
             l.add(Ui.tr("Chave do TMDB", "TMDB key"));
             l.add(Ui.tr("Moedas", "Currencies"));
             l.add(Ui.tr("Horários de oração", "Prayer times"));
             l.add(Ui.tr("Paisagem", "Scenery"));
             l.add(Ui.tr("Estilo do relógio", "Clock style"));
+            l.add(Ui.tr("Fonte do clima", "Weather source"));
             if (HomeData.RATES) {
                 for (int i = 0; i < HomeData.RATE_CODES.length; i++) l.add(HomeData.coinName(i));
             } else {
@@ -1488,7 +1492,7 @@ public class SettingsActivity extends Activity {
             v[QUOTES_ROW] = onOff(Prefs.quotes());
             String size = Prefs.textSize();
             String glass = Prefs.glass();
-            v[GLASS_ROW] = glass.equals("clear") ? Ui.tr("Transparente", "Transparent") : Ui.tr("Fosco", "Frosted");
+            v[GLASS_ROW] = glass.equals("clear") ? Ui.tr("Transparente", "Transparent") : Ui.tr("Liso", "Flat");
             v[TEXT_ROW] = size.equals("small") ? Ui.tr("Pequeno", "Small") : size.equals("large") ? Ui.tr("Grande", "Large") : Ui.tr("Médio", "Medium");
             v[NAME_ROW] = Prefs.greetingName().isEmpty() ? Ui.tr("Nenhum", "None") : Prefs.greetingName();
             v[CAMERA_ROW] = onOff(Prefs.camera());
@@ -1497,6 +1501,7 @@ public class SettingsActivity extends Activity {
             // Only its last characters, never the whole key
             v[TMDB_ROW] = key.isEmpty() ? Ui.tr("Configurar", "Set up") : "•••• " + key.substring(Math.max(0, key.length() - 4));
             v[RATES_ROW] = HomeData.RATES ? String.join(", ", HomeData.RATE_CODES) : Ui.tr("Nenhuma: cripto", "None: crypto");
+            v[SOURCE_ROW] = Prefs.bmkg() ? "BMKG" : "Open-Meteo";
             v[PRAYER_ROW] = onOff(Prefs.prayerTimes());
             // No quotes widget, nowhere to show prices: the coins read as off (and stay locked) until it is back on.
             for (int i = COIN_ROWS; i < v.length; i++) v[i] = onOff(Prefs.quotes() && Prefs.coin(i - COIN_ROWS));
@@ -1602,6 +1607,7 @@ public class SettingsActivity extends Activity {
                     break;
                 }
                 case CITY_ROW: case NAME_ROW: case CAMERA_URL_ROW: case TMDB_ROW: case RATES_ROW: return;
+                case SOURCE_ROW: Prefs.setBmkg(!Prefs.bmkg()); break;
                 case PRAYER_ROW: Prefs.setPrayerTimes(!Prefs.prayerTimes()); break;
                 case CAMERA_ROW:
                     if (Prefs.cameraUrl().isEmpty()) askCameraUrl();   // nothing to show yet: ask for the address first
@@ -1611,6 +1617,14 @@ public class SettingsActivity extends Activity {
                 case GLASS_ROW: {
                     int at = java.util.Arrays.asList(GLASSES).indexOf(Prefs.glass());
                     Prefs.setGlass(GLASSES[(at + dir + GLASSES.length) % GLASSES.length]);
+                    // The row for light or dark, above, comes and goes with the glass: the focus stays on this one
+                    int[] shown = sectionRows();
+                    int was = focus;
+                    for (int i = 0; i < shown.length; i++) if (shown[i] == GLASS_ROW) focus = i;
+                    if (focus != was) {
+                        pop[was].snap(0);
+                        pop[focus].snap(1);
+                    }
                     break;
                 }
                 case TEXT_ROW: {

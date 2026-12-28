@@ -26,7 +26,7 @@ Modified by xACTDx · English and Bahasa Indonesia
   - **Rice terraces:** five depths that glide as you move, and village windows that light up at night.
   - **Pine forest:** clear under a clear sky and around noon, full of drifting mist for the rest.
 
-  When it rains outside, rain falls at three depths and drops slide down the glass. The clock is a flip clock whose cards turn with the minute, or (*Theme → Clock style*) glass: clock, weather and date on cards that catch the light of the sun or the moon, frosted or transparent. *Sky preview* shows any weather at any hour.
+  When it rains outside, rain falls at three depths and drops slide down the glass. The clock is a flip clock whose cards turn with the minute, or (*Theme → Clock style*) glass: clock, weather and date on cards that catch the light of the sun or the moon, and *Theme → Panels* is what it all sits on: *Flat* (one see-through color, taken from the scene) or *Transparent* glass. *Sky preview* shows any weather at any hour.
 - **Movie.** With a free [TMDB key](#the-tmdb-key), the home screen becomes a film billboard. Popular, Now Playing, Upcoming and Top Rated sit in one glass pill; the selected film's artwork fills the screen and breathes slowly; its card waits on a deck at the left, with the app it streams on among yours. Popular and Now Playing mix in what's popular and new on Netflix where you live. ← → deal the next card, and left alone the deck deals one by itself every 15 seconds. OK opens the film in its app, or plays the trailer on YouTube when it isn't streaming yet. A story TMDB doesn't have in your language is translated; in Indonesian the titles stay in English, as the films are known. The screensaver shows the same films, labeled by category.
 - **Lite.** For TVs with little memory (the 1 GB sets). An aurora drawn once, the clock as text, the shelf as flat glass, and a screensaver that is the clock on the dimmed aurora, redrawn once a minute. Nothing is loaded for a sky or films, nothing moves on its own, and the home screen sits at 0% CPU.
 
@@ -74,7 +74,7 @@ Everything else is Free My TV's work.
 
 <table>
 <tr>
-<td width="50%"><img src=".github/screens/settings-theme.webp" alt="The Theme section of the settings drawer: Theme, Motion, Sky preview, Light or dark, Clock widget, Glass"><br><sub><b>Theme settings.</b> Preview any sky, pick light or dark, the clock's size, frosted or clear glass. Since 1.2, also the scenery and the clock's style.</sub></td>
+<td width="50%"><img src=".github/screens/settings-theme.webp" alt="The Theme section of the settings drawer: Theme, Motion, Sky preview, Light or dark, Clock widget, Glass"><br><sub><b>Theme settings.</b> Preview any sky, pick light or dark, the clock's size, flat or clear glass panels. Since 1.2, also the scenery and the clock's style.</sub></td>
 <td width="50%"><img src=".github/screens/movie-popular.webp" alt="Movie theme: Spider-Man: Brand New Day artwork full screen with its card on the deck"><br><sub><b>Movie.</b> The film's artwork fills the screen; its card waits on the deck. OK plays the trailer.</sub></td>
 </tr>
 <tr>
@@ -194,6 +194,7 @@ The first values come from `config.properties`, created by the first build (Goog
 | `tmdb_region` | Your country (two letters): which titles are on which app | `ID` |
 | `watchmode_key` | Optional, free [Watchmode](https://api.watchmode.com/) key: a pick opens the title's page in its app | empty |
 | `latitude`, `longitude` | Your city, for the weather and the sunset. Also *Widgets → City* on the TV | Jakarta |
+| `bmkg_area` | Indonesia only: your kelurahan or village's code (like `31.71.03.1001`), so BMKG sets the weather's conditions. *Widgets → Weather source* on the TV then switches between BMKG and Open-Meteo | off |
 | `city` | The name on the weather card | `Jakarta` |
 | `hide_animation` | Leave cartoons and anime out of the picks | `false` |
 | `language` | `auto` (follows the TV: Bahasa Indonesia if the TV is in Indonesian, else English), `en` or `id` | `auto` |
@@ -327,7 +328,7 @@ It's your code, and Claude Code finds its way around it. Try:
 - **Drawn by hand on one Canvas**, with Android 13 shaders for the frosted glass and the sky (plain fills on Android 9 to 12, with lighter shadows and no GPU layers on 9 to 11 for their older GPUs).
 - **A safety net.** A watchdog in a separate process brings back the stock home screen after three crashes in five minutes, and a boot check keeps your choice after TV updates.
 - **On LG and Samsung, the same design in plain HTML, CSS and JavaScript** ([`web/`](web)), written for the Chromium of older TVs, with no frameworks. [`webos/build.py`](webos/build.py) packs it with `config.properties` into an `.ipk` without LG's tools, and [`webos/install.py`](webos/install.py) installs it through Developer Mode; on LG it lists and opens apps through the TV's own service bus (Luna), as LG's launcher does. [`tizen/build.py`](tizen/build.py) packs the same app into a Samsung `.wgt`, which uses Tizen's web APIs for the apps and the inputs. To preview it on a computer: `python3 webos/build.py --preview`, then open `out/webos/index.html` (a stand-in lists sample apps).
-- **Data** from TMDB (the film lists, which app streams what in your country, trailers), Open-Meteo (forecast, sunrise and sunset), optionally Binance (24-hour prices when `show_crypto=true`) or frankfurter.dev (daily exchange rates with `rates`).
+- **Data** from TMDB (the film lists, which app streams what in your country, trailers), Open-Meteo (forecast, sunrise and sunset), BMKG (the conditions in Indonesia, with `bmkg_area`), optionally Binance (24-hour prices when `show_crypto=true`) or frankfurter.dev (daily exchange rates with `rates`).
 
 | File | What it is |
 |---|---|
@@ -352,7 +353,7 @@ The website ([freemytv.io](https://freemytv.io)) is in [`docs/`](docs): plain HT
 
 ## Privacy
 
-No accounts, no analytics, no tracking. The app talks to TMDB, Open-Meteo (with the coordinates you set, or your time zone's main city), Binance only when `show_crypto=true`, frankfurter.dev only with `rates`, Watchmode only when you set a `watchmode_key`, and Google Translate only for a film's story that TMDB doesn't have in the TV's language (the story's text, nothing about you). The control page is served on your own Wi‑Fi only and reaches no server. Your settings stay on your computer and your TV.
+No accounts, no analytics, no tracking. The app talks to TMDB, Open-Meteo (with the coordinates you set, or your time zone's main city), BMKG only with `bmkg_area` (that area's code), Binance only when `show_crypto=true`, frankfurter.dev only with `rates`, Watchmode only when you set a `watchmode_key`, and Google Translate only for a film's story that TMDB doesn't have in the TV's language (the story's text, nothing about you). The control page is served on your own Wi‑Fi only and reaches no server. Your settings stay on your computer and your TV.
 
 ## Credits
 
@@ -362,7 +363,7 @@ No accounts, no analytics, no tracking. The app talks to TMDB, Open-Meteo (with 
 - On Samsung TVs it installs with [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller) by [@reisxd](https://github.com/reisxd).
 - This product uses the TMDB API but is not endorsed or certified by [TMDB](https://www.themoviedb.org/).
 - Links to the titles in the streaming apps by [Watchmode](https://api.watchmode.com/).
-- Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Prices from the [Binance](https://www.binance.com/) public API.
+- Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), and by [BMKG](https://data.bmkg.go.id/prakiraan-cuaca/) (Badan Meteorologi, Klimatologi, dan Geofisika) where `bmkg_area` is set. Prices from the [Binance](https://www.binance.com/) public API.
 - Icons: [Material Symbols](https://fonts.google.com/icons) (Apache 2.0) and [Phosphor](https://phosphoricons.com) (MIT). Font: [Inter](https://rsms.me/inter/) (SIL OFL 1.1). Coin logos: [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) (CC0). Streaming-service logos on the film cards and Samsung app logos: [Simple Icons](https://simpleicons.org) (CC0).
 - Not affiliated with Google, TCL, LG, Samsung or any streaming service. App names and logos belong to their owners.
 

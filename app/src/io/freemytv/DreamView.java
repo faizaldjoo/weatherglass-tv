@@ -42,7 +42,7 @@ import java.util.concurrent.Executors;
  *
  * With the Ink mountains wallpaper: the same mountains, gliding on their own (the depths sway, a slow zoom), with the
  * clock top left, today's prayer times bottom left (the next one highlighted) and the time of day, city and weather
- * bottom right; the text drifts a few pixels over 10 minutes so nothing burns in.
+ * bottom right; the text drifts a few pixels over 10 minutes so nothing burns in. Rain breaks on the clock's digits (Splashes).
  */
 final class DreamView extends View implements Choreographer.FrameCallback, HomeData.Listener, Recs.Listener {
     private static final long SHOW_MS = 30_000, FADE_MS = 3_000, FIRST_MS = 1_600;
@@ -136,6 +136,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     private int w, h;
     private float k = 1;
     private long minute = -1;
+    private final Splashes splashes = new Splashes();   // the rain on the clock
     private String clock = "", date = "";
     private String greet = "", dateRest = "";   // the ink layout's greeting line, split around the waving hand
     private long waveAt = -1;
@@ -1025,7 +1026,9 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         c.restore();
         c.drawText(dateRest, hx + ww, 110 * k, iDate);
         iClock.setColor(fg);
-        c.drawText(clock, 80 * k - Ui.leftBearing(iClock, clock), 330 * k, iClock);
+        float clockX = 80 * k - Ui.leftBearing(iClock, clock);
+        c.drawText(clock, clockX, 330 * k, iClock);
+        splashes.drawClock(c, ink.rain, clock, clockX, 330 * k, iClock, motion ? InkSky.seconds(up) : 0, k, !motion);
         iLine.setColor(dim);
         if (!prayerLine.isEmpty()) c.drawText(prayerLine, 80 * k, 396 * k, iLine);
         if (Prefs.quotes() && HomeData.active().length > 0) {

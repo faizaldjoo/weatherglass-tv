@@ -204,7 +204,17 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
 - The rain (`Rain`, art in `app/assets/rain`) is drawn over every scenery from the time alone: curtains, streaks at three depths,
   ripples and splashes where a scene has water or ground (`PADDIES`, `SHORE`), drops on the glass. Its images (0.5 MB) load only while it rains.
   Its hundreds of stamps go out in a few `drawVertices` batches (Android 9 can't: one by one there); add new ones through `add`, never `drawBitmap`.
-- The sceneries' images are `SceneImage`s: the pixels only on the GPU, plus a sixteenth of them for the frosted glass, which is painted
+- The rain also lands on the shelf's glass and on the screensaver's clock (`Splashes`, with `Rain`'s images and batches; under the rates it lands on
+  their chip). On the home screen it has its own view between the glass and the tiles (`WET`), so the glass isn't redrawn; never give that view an alpha or a layer.
+- The transparent glass (Android 12 and older, live scenes) is as clear as its text allows: `GlassTone` reads a 96×54 copy of the scene
+  every 30 s, and each group of panels (clock, rates, corner buttons) gets dark or white text and the least tint that keeps it readable (at night always white).
+  Draw a panel inside its `group` in `HomeView`: `tone()` and `clearTint` follow it.
+  The drawer is a group too (`G_DRAWER`): its veil over the scene (`clearVeil`) is light there, and its cards' tint counts it in.
+  Light or dark isn't a choice there (`Prefs.themeOffered`): Settings hides the row and `Prefs.theme()` answers "auto"; what was picked stays saved.
+- *Panels* → *Flat* (the default; it replaced the frosted glass, and a saved "frosted" reads as it) looks the same on every Android version: each
+  panel is a `flatPanel`, the scene's own color (`GlassTone.flat`) at 60%, with no shadow, and all the text is dark or white together (`flatWhite`).
+  Light or dark isn't a choice there either.
+- The sceneries' images are `SceneImage`s: the pixels only on the GPU, plus a sixteenth of them for `GlassTone`'s copy of the scene, which is painted
   off screen (a hardware bitmap can't be drawn there). Load new art through it (or `Layers`), or it is in memory twice. Draw it with
   `SceneImage.draw`, which leaves out the see-through parts: the GPU pays for clear pixels too.
   On Android 10 and 11 at 1080p (`HomeView.skyScale`) the live scene is drawn at 720p into a layer of its own (`drawScene`), 30 times a second

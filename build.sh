@@ -50,6 +50,8 @@ PRAYER=false; [ "$(prop prayer_times false)" = "true" ] && PRAYER=true
 CCTV_URL="$(prop cctv_url '')"
 CCTV_NAME="$(prop cctv_name 'CCTV')"
 GREETING_NAME="$(prop greeting_name '')"
+BMKG_AREA="$(prop bmkg_area '')"
+[[ -z "$BMKG_AREA" || "$BMKG_AREA" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.[0-9]{4}$ ]] || { echo "$CONFIG: bmkg_area must look like 31.71.03.1001 (got \"$BMKG_AREA\")" >&2; exit 1; }
 
 rm -rf out && mkdir -p out/gen/io/freemytv out/classes
 cat > out/gen/io/freemytv/Config.java <<EOF
@@ -78,6 +80,7 @@ final class Config {
     static final String CCTV_URL = "$CCTV_URL";
     static final String CCTV_NAME = "$CCTV_NAME";
     static final String GREETING_NAME = "$GREETING_NAME";
+    static final String BMKG_AREA = "$BMKG_AREA";
 }
 EOF
 

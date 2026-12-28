@@ -24,7 +24,8 @@ final class Rain {
     static final int DRIZZLE = 0, RAIN = 1, STORM = 2;
 
     // The images: drops.webp holds 8 big ones (the first is a running drop) over 16 small; marks.webp a streak, a ripple, a splash
-    private static final int DROPS = 0, TRAIL = 1, MARKS = 2, CURTAIN = 3;
+    static final int DROPS = 0, TRAIL = 1, MARKS = 2;
+    private static final int CURTAIN = 3;
     private static final int ATLAS_W = 640, BIG_W = 80, BIG_H = 96, SMALL = 32, MARKS_W = 256;
     private static final float BIG_R = 31, SMALL_R = 11.5f;   // a drop's radius inside its cell
 
@@ -74,6 +75,10 @@ final class Rain {
     private final float[] mesh = new float[(STEPS + 1) * 4];
     private ColorMatrixColorFilter tint;
     private int tintOf;
+    // As the last frame had them, for the splashes in front of the scene (Splashes): how much of the rain shows, how hard it falls
+    float shown;
+    int level;
+    private int drops = 0xFFFFFFFF, water = 0xFFFFFFFF;
 
     Rain() {
         Random r = new Random(41);
@@ -91,6 +96,7 @@ final class Rain {
     }
 
     void release() {
+        shown = 0;
         art.release();
         batch.setShader(null);
         sheet = null;
@@ -101,7 +107,7 @@ final class Rain {
     }
 
     /** Starts a batch cut from image `i`. */
-    private void begin(Canvas c, int i) {
+    void begin(Canvas c, int i) {
         sheet = art.get(i, c);
         gathered = 0;
         if (!BATCHES) return;
@@ -139,7 +145,7 @@ final class Rain {
         gathered++;
     }
 
-    private void end(Canvas c) {
+    void end(Canvas c) {
         if (gathered > 0) c.drawVertices(Canvas.VertexMode.TRIANGLES, gathered * 8, at, 0, from, 0, colors, 0, CORNERS, 0, gathered * 6, batch);
         gathered = 0;
     }
@@ -149,15 +155,20 @@ final class Rain {
               boolean motion, boolean whole, Runnable onArt) {
         float shown = art.prepare(assets, k, parallax, motion, onArt);
         if (whole && shown > 0) shown = 1;
+        this.shown = shown;
+        this.level = level;
         if (shown <= 0) return;
         // Rain takes the sky's light; on paper white skies (the ink) it is drawn darker than the sky, as a brush would
         boolean paper = ground == Prefs.INK && lum(sky) > 0.62f;
         int water = paper ? InkSky.blend(land, sky, 0.25f) : InkSky.blend(sky, 0xFFFFFFFF, 0.55f - 0.25f * night);
+        // Up close it catches more light than the rain far away
+        this.water = (paper ? water : InkSky.blend(water, 0xFFFFFFFF, 0.55f)) | 0xFF000000;
         float strength = shown * (paper ? 0.62f : 1 - 0.35f * night);
         drawCurtains(c, level, InkSky.blend(sky, 0xFFFFFFFF, 0.18f * (1 - night)), shown, t, parallax, w, h, k);
         drawLandings(c, level, ground == Prefs.VOYAGE ? SHORE : ground == Prefs.TERRACES ? PADDIES : NOWHERE, water, strength, t, parallax, k);
         drawStreaks(c, level, water, strength, t, parallax, w, h, k);
         int light = InkSky.blend(sky, 0xFFFFFFFF, 0.72f - 0.42f * night) | 0xFF000000;
+        drops = InkSky.blend(light, 0xFFFFFFFF, 0.4f * night) | 0xFF000000;
         if (tint == null || light != tintOf) {
             tintOf = light;
             tint = Layers.ramp(0xFF000000, light);
@@ -170,7 +181,7 @@ final class Rain {
     }
 
     /** A number from 0 to 1 that depends only on a and b. */
-    private static float hash(int a, int b) {
+    static float hash(int a, int b) {
         int n = a * 374761393 + b * 668265263;
         n = (n ^ (n >>> 13)) * 1274126177;
         return ((n ^ (n >>> 16)) & 0xFFFFFF) / 16777216f;
@@ -313,5 +324,28 @@ final class Rain {
         float s = r / (cell >= 0 ? BIG_R : SMALL_R) / 2;
         dst.set((x - cw * s) * k, (y - ch * s * tall) * k, (x + cw * s) * k, (y + ch * s * tall) * k);
         add(c, left * f, top * f, (left + cw) * f, (top + ch) * f, Ui.alpha(light, seen));
+    }
+
+    /** A drop in the light of the last frame, in a batch of DROPS. */
+    void stamp(Canvas c, int cell, float x, float y, float r, float tall, float seen, float k) {
+        stamp(c, sheet.getWidth() / (float) ATLAS_W, cell, x, y, r, tall, drops, seen, k);
+    }
+
+    /** A part of the marks' image (px of the file) in the color of the falling rain, in a batch of MARKS. */
+    void mark(Canvas c, float left, float top, float right, float bottom, float x0, float y0, float x1, float y1, float seen, float k) {
+        float f = sheet.getWidth() / (float) MARKS_W;
+        dst.set(left * k, top * k, right * k, bottom * k);
+        add(c, x0 * f, y0 * f, x1 * f, y1 * f, Ui.alpha(water, seen));
+    }
+
+    /** The end of a falling streak at x, y, leaning like the others. `up`: how far it still has to fall. */
+    void streak(Canvas c, float x, float y, float up, float seen, float k) {
+        float lean = (float) Math.tan(Math.toRadians(SLANT[level])), at0 = x + up * lean;
+        int before = gathered;
+        mark(c, at0 - 2.2f, y - up - 95, at0 + 2.2f, y - up, 0, 0, 16, 160, seen, k);
+        if (gathered == before) return;   // drawn one by one (Android 9), or not at all
+        int o = (gathered - 1) * 8;
+        at[o] += 95 * lean * k;
+        at[o + 2] += 95 * lean * k;
     }
 }

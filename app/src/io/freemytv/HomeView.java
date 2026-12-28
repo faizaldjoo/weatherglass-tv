@@ -87,7 +87,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static final long TOAST_MS = 6000, FADE_MS = 800;
     /** Blur radii of the shadow and shadowDeep paints (Shadows needs them to draw the same blur on older TVs). */
     private static final float SHADOW_BLUR = 26, DEEP_BLUR = 30;
-    private static final int SKY = 0, HERO = 1, STATUS = 2, PLATTER = 3, TILES = 4, DRAWER = 5, SHEET = 6, TOAST = 7;
+    private static final int SKY = 0, HERO = 1, STATUS = 2, PLATTER = 3, TILES = 4, DRAWER = 5, SHEET = 6, TOAST = 7, WET = 8;
     private static final int Z_STATUS = 0, Z_HERO = 1, Z_SHELF = 2, Z_DRAWER = 3;
     private static final ExecutorService LOADER = Executors.newSingleThreadExecutor();
     // Light design (the L_ constants): title, tab bar, three recommendation cards and the shelf.
@@ -111,6 +111,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * slides; the clock, the texts and the shelf stay at the screen's size. Two TVs with a Mali-G31 needed ~25 ms a frame without it.
      */
     private float skyScale = 1;
+    private static final float SLIDE_END = 0.008f;   // what is left of a slide then is under half a pixel, even up close
+    private final Splashes splashes = new Splashes();   // the rain on the shelf's glass
+    private final RectF quotesChip = new RectF();       // the rates' glass above the shelf, as it is on screen (empty: not there)
+    private int wetNow;                                 // what its layer shows: 0 nothing, 1 drops at rest, 2 falling rain
+    private long wetAt;
+    private float wetFlying = 1;                        // the splashes step aside while the focus moves: less to look at, and to draw
     private final Recording skyLayer = Recording.create("sky");
     private boolean skyLayerOn, skyReuse;   // its layer holds a frame; only the veil over it changes: that frame does
     private final LastLook lastLook = new LastLook();   // stands in for the live scene until its images are back
@@ -137,7 +143,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         @Override public boolean clickable(int id) { return (id - 1) / 1000 != WIDGETS; }
     });
     private final RectF a11yRect = new RectF();
-    private final Layer sky, heroLayer, status, platter, tiles, drawerLayer, sheetLayer, toastLayer;
+    private final Layer sky, heroLayer, status, platter, wet, tiles, drawerLayer, sheetLayer, toastLayer;
     private int zone = Z_SHELF;
 
     // Night look (like Apple's "Automatic" appearance): darker from sunset to sunrise, with a 2 s transition.
@@ -322,14 +328,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private String cPillText = "", cTempText = "", cCondText = "", cHlText = "", cNumText = "", cDayText = "", cNoteText = "", cSymbol = "";
     private float cU, cPillTextX, cPillBase, cWaveX, cTimeX, cTimeBase, cWxX, cTempBase, cCondBase, cHlBase, cSymX, cSymY, cSymSize,
             cStripBase, cDateX, cNumBase, cDayBase, cNoteBase, cNoteSym, cWxPin;
-    // Frosted glass for the clock cards (Settings → Appearance → Clock glass): the sky, drawn small and blurred, shows
-    // through them. Made again every 30 s (the sky moves slowly), on a change of glass or size; a few kB.
-    private static final int FROST_DIV = 4;
-    private Bitmap frostSmall, frostImage;
-    private Canvas frostCanvas;
-    private BitmapShader frostShader;
-    private final Matrix frostMatrix = new Matrix();
-    private final Paint frostPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint frostVeil = new Paint(Paint.ANTI_ALIAS_FLAG), frostRim = new Paint(Paint.ANTI_ALIAS_FLAG),
             frostSheen = new Paint(Paint.ANTI_ALIAS_FLAG), chipRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private LinearGradient sheenShader, rimShader;
@@ -339,13 +337,21 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private final Matrix glowMatrix = new Matrix();
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix sheenMatrix = new Matrix();
-    private long frostAt = -1;
-    private float frostShift;      // the layer being drawn is moved this far down on screen (drawer animation)
-    private boolean frostStale;    // force a new frost on the next draw
-    private boolean skyVeilOff;    // drawing the frost: the sky without the drawer's veil (the glass adds it live)
-    private String frostFor = "";
-    private int frostArt;   // the scenery it was made from
-    private boolean frostFailed;
+    // Transparent glass by day (GlassTone): each group of panels has dark or white text, for what the scene shows behind it.
+    // Static: a new home screen (a setting changed) starts with what the last one found.
+    private static final int G_NONE = -1, G_CLOCK = 0, G_RATES = 1, G_BUTTONS = 2, G_SHELF = 3, G_DRAWER = 4;
+    private static final GlassTone glassTone = new GlassTone();
+    private static final boolean[] whiteInk = new boolean[5];
+    private static final float[] groupInk = new float[5];   // 0 = dark text, 1 = white (the shelf has none: always 0)
+    private int group = G_NONE;     // the group being drawn
+    private final Paint tileEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Bitmap toneImage;
+    private long toneAt = -1;
+    private int toneFor;
+    private boolean toneFailed;
+    private final RectF toneRect = new RectF();
+    private static boolean flatWhite;
+    private boolean skyVeilOff;    // reading the scene (GlassTone): without the drawer's veil
     // What the layout was made for (compared by reference: these strings are only replaced when they change)
     private float cK = -1;
     private int cPrefs = -1;
@@ -426,12 +432,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             // drawer and the top buttons are always drawn as if resting in place (they are only visible there and are
             // not redrawn while they move).
             scene.setOffset(0, kind == DRAWER || kind == STATUS ? 0 : getTranslationY());
-            frostShift = getTranslationY();   // the frosted glass reads the sky where the layer really is on screen
             switch (kind) {
                 case SKY: drawSky(c); break;
                 case HERO: drawLightTop(c); break;
                 case STATUS: drawLightButtons(c); break;
                 case PLATTER: drawPlatter(c); break;
+                case WET: drawShelfRain(c); break;
                 case TILES: drawTiles(c); break;
                 case DRAWER: drawDrawer(c); break;
                 case SHEET: drawSheet(c); break;
@@ -488,15 +494,16 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         heroLayer = new Layer(a, HERO);
         status = new Layer(a, STATUS);
         platter = new Layer(a, PLATTER);
+        wet = new Layer(a, WET);   // redrawn all the time while it rains: never a GPU layer of its own
         tiles = new Layer(a, TILES);
         drawerLayer = new Layer(a, DRAWER);
         sheetLayer = new Layer(a, SHEET);
         toastLayer = new Layer(a, TOAST);
-        inkSky.onArt = () -> post(() -> {   // the terraces or the forest have loaded: the frosted glass takes them too
-            frostStale = true;
+        inkSky.onArt = () -> post(() -> {   // the terraces or the forest have loaded
             skyLayerOn = false;
             sky.invalidate();
             platter.invalidate();
+            wet.invalidate();
             status.invalidate();
             heroLayer.invalidate();
         });
@@ -505,7 +512,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // frame cost more than drawing straight to the screen (measured: focus on the picks 33 → 12 ms a frame, the
         // drawer 19 → 17 ms).
         for (View v : new View[] {heroLayer, status, platter, tiles, drawerLayer, sheetLayer}) v.setLayerType(Ui.LEGACY ? LAYER_TYPE_NONE : LAYER_TYPE_HARDWARE, null);
-        for (View v : new View[] {sky, heroLayer, status, platter, tiles, drawerLayer, sheetLayer, toastLayer}) {
+        for (View v : new View[] {sky, heroLayer, status, platter, wet, tiles, drawerLayer, sheetLayer, toastLayer}) {
             v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);   // TalkBack reads the items (Spoken)
             addView(v);
         }
@@ -579,7 +586,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         updatePalette();
         updatePicks();
         showLook();
-        frostStale = true;
         statusDirty = heroDirty = drawerDirty = tilesDirty = motionDirty = true;
         checkNight(true);
         invalidateAll();
@@ -741,10 +747,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** Night for the sky (and the text over it): the real time, or the time picked in Settings (Sky preview). */
     private boolean skyIsNight() {
-        if (!skyOn()) return data.isNight(System.currentTimeMillis());
+        // Light or Dark picked in Settings wins over the hour, the Sky preview's too
+        if (!skyOn() || !Prefs.theme().equals("auto")) return data.isNight(System.currentTimeMillis());
         float picked = Prefs.skyTimeHour();
         if (picked >= 0) return InkSky.night(picked) >= 0.5f;
-        if (inkOn() && Prefs.theme().equals("auto")) return InkSky.night(inkHour()) >= 0.5f;   // dusk turns the text white
+        if (inkOn()) return InkSky.night(inkHour()) >= 0.5f;   // dusk turns the text white
         return data.isNight(System.currentTimeMillis());
     }
 
@@ -805,7 +812,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     private void invalidateAll() {
-        for (View v : new View[] {sky, heroLayer, status, platter, tiles, drawerLayer}) v.invalidate();
+        for (View v : new View[] {sky, heroLayer, status, platter, wet, tiles, drawerLayer}) v.invalidate();
     }
 
     // MARK: - Size and layers
@@ -819,6 +826,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // Sized to what they draw (the glass and its shadow; the grown tiles and their shadows): smaller layers are
         // cheaper for the GPU to composite on every frame of the drawer animation.
         measure(platter, width, Math.round(320 * kk));
+        measure(wet, width, height - Math.round(480 * kk));
         measure(tiles, width, Math.round(270 * kk));
         measure(drawerLayer, width, Math.round(600 * kk));
         measure(sheetLayer, width, height);
@@ -837,6 +845,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         place(heroLayer, 0, 0);
         place(status, width - status.getMeasuredWidth(), 0);
         place(platter, 0, Math.round(750 * kk));
+        place(wet, 0, Math.round(480 * kk));
         place(tiles, 0, Math.round(790 * kk));
         place(drawerLayer, 0, Math.round(470 * kk));
         sheetLayer.layout(0, 0, width, height);
@@ -954,7 +963,14 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lastNanos = frameTimeNanos;
         long up = SystemClock.uptimeMillis();
 
-        boolean tilesMoving = step(tileFocus, dt);
+        boolean tilesMoving = false, growing = false;
+        for (Spring f : tileFocus) {
+            boolean moves = f.step(dt);
+            // The end of the spring moves an icon by less than a tenth of a pixel, and redraws them all for it: skipped
+            if (moves && Math.abs(f.value - f.target) < 0.005f && Math.abs(f.velocity) < 0.1f) f.snap(f.target);
+            tilesMoving |= moves;
+            growing |= Math.abs(f.value - f.target) > 0.02f;
+        }
         if (reorderAnim) tilesMoving |= stepReorder(dt, up);
         boolean statusMoving = step(statusFocus, dt);
         boolean heroMoving = heroFocus.step(dt);
@@ -977,7 +993,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             // Parallax: the sky slides the other way as the focus moves along the shelf, and eases into place.
             if (zone == Z_SHELF && shelf.size() > 1) skyParallaxTarget = shelfIndex / (float) (shelf.size() - 1) * 2 - 1;
             float diff = skyParallaxTarget - skyParallax;
-            boolean sliding = Math.abs(diff) > 0.002f;
+            boolean sliding = Math.abs(diff) > SLIDE_END;
             skyParallax = sliding ? skyParallax + diff * Math.min(1, dt * 2.5f) : skyParallaxTarget;
             // Sunset and sunrise: the sky fades between its day and night colors over ~3 s.
             float nightTo = skyIsNight() ? 1 : 0;
@@ -992,12 +1008,26 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             boolean animating = Prefs.wallpaperMotion() && (stillAt == 0 || up < stillAt) && sheet.value < 0.5f || lastLook.on();
             long frame = lastLook.on() ? 33 : inkOn() ? InkSky.frameMs(WeatherSky.kind(skyCode())) : 50;
             skyReuse = true;
-            if (sliding && (skyScale == 1 || up - skyDrawnAt >= 28) || skyOwed && !sliding || animating && up - skyDrawnAt >= frame) {
+            // While the icons grow and shrink too, the scene takes every third frame, so the ones between stay light
+            long slide = growing ? 45 : 28;
+            if (growing && skyScale < 1 && sliding) frame = Math.max(frame, slide);
+            if (sliding && (skyScale == 1 || up - skyDrawnAt >= slide) || skyOwed && !sliding || animating && up - skyDrawnAt >= frame) {
                 sky.invalidate();
                 skyDrawnAt = up;
                 skyOwed = skyReuse = false;
             } else if (sliding) {
                 skyOwed = true;
+            }
+            boolean aside = tilesMoving || Math.abs(diff) > 0.05f;
+            wetFlying = Ui.clamp(wetFlying + dt * (aside ? -7 : 1.5f));
+            // The rain on the shelf keeps the scene's pace, even while the scene slides faster; at rest once the scene is
+            int wetTo = !inkOn() || inkSky.rain.shown <= 0 || shelf.isEmpty() ? 0 : animating ? 2 : 1;
+            // (in the scene's own frames where it has a layer: never a frame more just for the drops)
+            boolean wetDue = skyScale == 1 || !sliding ? up - wetAt >= 28 : skyDrawnAt == up;
+            if (wetTo != wetNow || wetTo == 2 && wetDue) {
+                wet.invalidate();
+                wetNow = wetTo;
+                wetAt = up;
             }
             // Sliding or fading needs every frame; a drift alone needs one every 83 ms (50 for rain, 33 for a flag): no need to wake
             // up 60 times a second for it.
@@ -1013,7 +1043,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 artFadeAt = 0;
                 artFrom = null;
                 fading = false;
-                frostStale = true;   // the frosted glass takes the new artwork
                 sky.invalidate();
                 heroLayer.invalidate();
                 platter.invalidate();
@@ -1042,11 +1071,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (drawerMoving || bgFading) sky.invalidate();
         else skyReuse = false;
         if (bgFading || (drawerWasMoving && !drawerMoving)) platter.invalidate();
-        if (drawerMoving && frostAt >= 0) {
-            // Frosted glass follows the slide frame by frame (a bitmap and a veil: cheap), so it never jumps
-            platter.invalidate();
-            drawerLayer.invalidate();
-        }
         drawerWasMoving = drawerMoving;
         tilesDirty = statusDirty = heroDirty = drawerDirty = gridDirty = motionDirty = false;
         if (updateClock()) {
@@ -1066,11 +1090,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // The flip clock's cards turning, for a moment once a minute
         boolean flipping = skyOn() && Prefs.flipClock() && flip.flipping(up);
         if (flipping) heroLayer.invalidate();
-        // The frosted cards show the sky as it was; every 30 s they take it again
-        if (frostAt >= 0 && up - frostAt >= 30_000) {
-            heroLayer.invalidate();
-            platter.invalidate();
-        }
+        nightMoving |= tickTone(up, dt, tilesMoving || drawerMoving || sheetMoving || sheet.value > 0.001f);
 
         // Busy: something is moving, or the sheet or the drawer is open.
         boolean busy = waving || flipping || rising || tilesMoving || statusMoving || heroMoving || drawerItemsMoving || gridMoving || drawerMoving
@@ -1104,6 +1124,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         show(heroLayer, top, lift);
         show(status, top, lift);
         show(platter, home, lift);
+        show(wet, home > 0.002f ? 1 : 0, lift);   // it fades itself (drawShelfRain): an alpha here would cost a layer
+        if (wetNow != 0) wet.invalidate();
         show(tiles, home, lift);
         float da = home * smoothstep(0.1f, 0.6f, dc);
         drawerLayer.setTranslationY((1 - d) * shift);
@@ -1326,7 +1348,108 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** How dark it is: 0 = day, 1 = night (in between during the transition). */
     private float dark() {
-        return night;
+        return group >= 0 && group < groupInk.length && toneOn() ? Math.max(night, groupInk[group]) : night;
+    }
+
+    /** Transparent glass over a live scene, without the Liquid Glass shader, once the scene has been read. */
+    private boolean clearOn() {
+        return glassTone.ready && skyOn() && !scene.hasLiquid() && Prefs.glass().equals("clear");
+    }
+
+    /** The "Flat" look over a live scene: every panel in one see-through color, the scene's own (flatPanel). */
+    private boolean flatOn() { return skyOn() && Prefs.glass().equals("flat"); }
+
+    /** The text follows the scene (GlassTone), group by group on clear glass, as one on flat panels. */
+    private boolean toneOn() { return flatOn() || clearOn(); }
+
+    /**
+     * Reads the scene behind the transparent glass or the flat panels (every 30 s, or when the scenery, the weather or the light changes) and
+     * fades each group's text to dark or white. True while it fades.
+     */
+    private boolean tickTone(long up, float dt, boolean moving) {
+        if (toneFailed || w == 0 || !skyOn() || scene.hasLiquid() && !flatOn()) return false;
+        int now = ((flatOn() ? 7 : 0) + Prefs.art() * 31 + skyCode()) * 31 + (int) (inkHour() * 4);
+        if (!moving && inkSky.arrived >= 1 && !lastLook.on() && (toneAt < 0 || now != toneFor || up - toneAt >= 30_000)) {
+            toneAt = up;
+            toneFor = now;
+            readTone();
+        }
+        boolean fading = false;
+        for (int i = 0; i < groupInk.length; i++) {
+            float to = whiteInk[i] ? 1 : 0;
+            if (groupInk[i] == to) continue;
+            groupInk[i] = to > groupInk[i] ? Math.min(to, groupInk[i] + dt * 2) : Math.max(to, groupInk[i] - dt * 2);
+            fading = true;
+        }
+        if (fading) redrawGlass();
+        return fading;
+    }
+
+    private void readTone() {
+        try {
+            if (toneImage == null) toneImage = Bitmap.createBitmap(GlassTone.W, GlassTone.H, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(toneImage);
+            c.scale(GlassTone.W / (float) w, GlassTone.H / (float) h);
+            skyVeilOff = true;
+            inkSky.whole = true;
+            try {
+                drawLightSky(c);
+            } finally {
+                inkSky.whole = false;
+                skyVeilOff = false;
+            }
+            toneImage.getPixels(glassTone.px, 0, GlassTone.W, 0, 0, GlassTone.W, GlassTone.H);
+        } catch (RuntimeException e) {
+            AppLog.w("glass tone: " + e);
+            toneFailed = true;
+            return;
+        }
+        glassTone.readFlat();
+        boolean first = !glassTone.ready;
+        glassTone.ready = true;
+        toneRect.set(cPill);
+        if (cPill.isEmpty()) toneRect.set(MARGIN * k, 67 * k, (MARGIN + 660) * k, 665 * k);
+        else if (cFlip) toneRect.bottom = cStrip.isEmpty() ? flip.panel.bottom : cStrip.bottom;
+        else toneRect.bottom = cDate.bottom;
+        whiteInk[G_CLOCK] = glassTone.white(toneRect, w, h, whiteInk[G_CLOCK]);
+        if (!quotesChip.isEmpty()) whiteInk[G_RATES] = glassTone.white(quotesChip, w, h, whiteInk[G_RATES]);
+        if (!lightButtons.isEmpty()) {
+            toneRect.set(topRects[CATS]);
+            toneRect.right = topRects[CATS + lightButtons.size() - 1].right;
+            whiteInk[G_BUTTONS] = glassTone.white(toneRect, w, h, whiteInk[G_BUTTONS]);
+        }
+        toneRect.set(MARGIN * k, (ROW_TITLE - 26) * k, CONTENT_R * k, (CARDS_TOP + CARDS_H) * k);
+        whiteInk[G_DRAWER] = glassTone.white(toneRect, w, h, whiteInk[G_DRAWER]);
+        whiteInk[G_SHELF] = false;
+        if (flatOn()) {
+            boolean white = glassTone.white(flatWhite);
+            flatWhite = white;
+            java.util.Arrays.fill(whiteInk, white);
+        }
+        if (first) for (int i = 0; i < groupInk.length; i++) groupInk[i] = whiteInk[i] ? 1 : 0;
+        redrawGlass();
+    }
+
+    private void redrawGlass() {
+        heroLayer.invalidate();
+        status.invalidate();
+        platter.invalidate();
+        tiles.invalidate();
+        drawerLayer.invalidate();
+    }
+
+    /**
+     * The transparent glass's tint on `r`: as clear as the panel's text allows, by day (dark or white text) and at night (always
+     * white: smoke only where the scene is bright). The drawer's counts its veil in; wallpapers that aren't a live scene keep one tint.
+     */
+    private int clearTint(RectF r) {
+        int day = Ui.alpha(0xFFFFFFFF, 0.42f), smoke = Ui.alpha(0xFF0B0B0D, 0.24f);
+        if (group != G_NONE && clearOn()) {
+            float under = group == G_DRAWER ? clearVeil() : 0;
+            smoke = group == G_SHELF ? glassTone.shelf(r, w, h) : glassTone.tint(r, w, h, 1, under);
+            day = group == G_SHELF ? smoke : glassTone.tint(r, w, h, groupInk[group], under);
+        }
+        return blend(day, smoke, night);
     }
 
     /** The day color or the night color, depending on the night value (blended during the transition). */
@@ -1421,7 +1544,21 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** How much the drawer's veil lightens (by day) or darkens (at night) the sky: 0 closed. */
     private float skyVeil() {
-        return tone(0.32f, 0.42f) * Ui.clamp(drawer.value);
+        if (flatOn()) return 0;   // the panels are enough
+        return (clearOn() ? clearVeil() : tone(0.32f, 0.42f)) * Ui.clamp(drawer.value);
+    }
+
+    /** With clear glass the scene keeps its colors under the drawer: only a light veil, dark under white text, white under dark. */
+    private float clearVeil() {
+        return 0.12f + 0.16f * drawerDark();
+    }
+
+    private int flatColor() {
+        return glassTone.ready ? glassTone.flat(drawerDark()) : blend(0xFFF4F5F5, 0xFF0A0F12, drawerDark());
+    }
+
+    private float drawerDark() {
+        return toneOn() ? Math.max(night, groupInk[G_DRAWER]) : night;
     }
 
     /** Blends a color on top (the drawer's veil) as part of drawing the image, without another layer. */
@@ -1593,16 +1730,35 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         crispLogos.clear();
     }
 
+    /** A live scene's rain landing on the shelf's glass, under the app tiles. */
+    private void drawShelfRain(Canvas c) {
+        if (wetNow == 0 || !inkOn() || shelf.isEmpty()) return;
+        float seen = (1 - Ui.clamp(sheet.value)) * Ui.clamp(inkSky.arrived), radius = (TILE_RADIUS + SHELF_PAD) * k;
+        float t = Prefs.wallpaperMotion() ? InkSky.seconds(SystemClock.uptimeMillis()) : 0;
+        splashes.drawShelf(c, inkSky.rain, platterRect, radius, quotesChip, 0, t, seen, wetFlying, k, wetNow == 1);
+        splashes.drawShelf(c, inkSky.rain, cameraRect, radius, quotesChip, 2000, t, seen, wetFlying, k, wetNow == 1);
+    }
+
     /** Shelf layer: the glass bar and its shadow (it only changes with the background). */
     private void drawPlatter(Canvas c) {
         if (shelf.isEmpty()) return;
         float radius = (TILE_RADIUS + SHELF_PAD) * k;
+        if (flatOn()) {
+            flatPanel(c, platterRect, radius, 1);
+            if (!cameraRect.isEmpty()) flatPanel(c, cameraRect, radius, 1);
+        } else {
+            drawShelfGlass(c, radius);
+        }
+        drawRates(c);
+    }
+
+    private void drawShelfGlass(Canvas c, float radius) {
         tmp.set(platterRect);
         tmp.offset(0, 18 * k);
-        shadow.setColor(tone(0x1F000000, 0x52000000));
+        shadow.setColor(tone(0x1F000000, clearOn() ? 0x2E000000 : 0x52000000));   // it shows through the clear glass
         shadows.draw(c, tmp, radius, SHADOW_BLUR * k, shadow);
-        // The settings drawer's frosted glass (Clock glass setting), or white glass by day and smoked glass at night
-        if (!frostedGlass(c, platterRect, radius) && !clearGlass(c, platterRect, radius)) {
+        group = G_SHELF;
+        if (!clearGlass(c, platterRect, radius)) {
             scene.liquid(c, platterRect, radius, tone(0xFFFFFFFF, SMOKE), tone(0.42f, 0.12f), tone(0.03f, 0.08f),
                     tone(30, 34) * k, tone(22, 28) * k, tone(0.65f, 0.95f), 1);
         }
@@ -1610,19 +1766,30 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             tmp.set(cameraRect);
             tmp.offset(0, 18 * k);
             shadows.draw(c, tmp, radius, SHADOW_BLUR * k, shadow);
-            if (!frostedGlass(c, cameraRect, radius) && !clearGlass(c, cameraRect, radius)) {
+            if (!clearGlass(c, cameraRect, radius)) {
                 scene.liquid(c, cameraRect, radius, tone(0xFFFFFFFF, SMOKE), tone(0.42f, 0.12f), tone(0.03f, 0.08f),
                         tone(30, 34) * k, tone(22, 28) * k, tone(0.65f, 0.95f), 1);
             }
         }
+        group = G_NONE;
+    }
+
+    private void drawRates(Canvas c) {
         // Clock layout: the rates just above the shelf, at the right, at the text size from Settings (scaled from
         // that corner)
+        quotesChip.setEmpty();
         if (!picksOn() && !liteOn() && HomeData.coinCount() > 0) {
             float s = Prefs.textScale(), right = quotesRight(), base = quotesBase();
             c.save();
             c.scale(s, s, right, base);
+            group = G_RATES;
             drawQuotes(c);
+            group = G_NONE;
             c.restore();
+            if (!quotesChip.isEmpty()) {
+                quotesChip.set(right + (quotesChip.left - right) * s, base + (quotesChip.top - base) * s, right + (quotesChip.right - right) * s,
+                        base + (quotesChip.bottom - base) * s);
+            }
         }
     }
 
@@ -1701,7 +1868,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float x = right - total;
         if (clock && Prefs.liveScene()) {   // the scene's lines and trees run through the numbers: they sit on a chip of glass
             tmp.set(x - 24 * k, base - cap - 15 * k, right + 24 * k, base + 15 * k);
-            glassChip(c, tmp, tmp.height() / 2);
+            quotesChip.set(tmp);
+            if (flatOn()) flatPanel(c, tmp, tmp.height() / 2, 1);
+            else if (!clearOn() || !clearGlass(c, tmp, tmp.height() / 2)) glassChip(c, tmp, tmp.height() / 2);
         }
         int coinColor = clock ? text.getColor() : Ui.alpha(tone(0xB38E8E93, 0x8CFFFFFF), fade);
         for (int i = 0; i < n; i++) {
@@ -1736,15 +1905,35 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 float angle = i == liftIndex ? wiggle * moveLift.value : 0;
                 if (dx == 0 && angle == 0) {
                     drawShelfTile(c, i);
+                    if (pass == 1) drawTileEdge(c, i);
                     continue;
                 }
                 c.save();
                 c.translate(dx, 0);
                 c.rotate(angle, tileRects[i].centerX(), tileRects[i].centerY());
                 drawShelfTile(c, i);
+                drawTileEdge(c, i);
                 c.restore();
             }
+            // The edges of the icons at their place, one after the other: the GPU draws them all in one go
+            for (int i = 0; pass == 0 && i < shelf.size(); i++) {
+                boolean aside = i < tileSlide.length && tileSlide[i].value != 0 || i == liftIndex && wiggle * moveLift.value != 0;
+                if (i != top && !aside) drawTileEdge(c, i);
+            }
         }
+    }
+
+    /** On clear glass, a fine edge of light: dark icons over the dark scene the glass lets through. */
+    private void drawTileEdge(Canvas c, int i) {
+        if (!toneOn()) return;
+        float l = i == liftIndex ? Math.max(0, moveLift.value) : 0, s = 1 + FOCUS_GROW * tileFocus[i].value + LIFT_GROW * l;
+        RectF base = tileRects[i];
+        float x = base.width() * s / 2, y = base.height() * s / 2, r = TILE_RADIUS * k * s;
+        cell.set(base.centerX() - x, base.centerY() - y, base.centerX() + x, base.centerY() + y);
+        tileEdge.setStyle(Paint.Style.STROKE);
+        tileEdge.setStrokeWidth(Math.max(1, 1.5f * k));
+        tileEdge.setColor(Ui.alpha(0xFFFFFFFF, 0.2f - 0.06f * night));
+        c.drawRoundRect(cell, r, r, tileEdge);
     }
 
     /**
@@ -2002,14 +2191,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** Glass for a drawer card or button: white by day, smoked at night (both during the transition). */
     private void drawerGlass(Canvas c, RectF r, float radius, float lightTint, int shadowColor, float drop) {
         float dk = dark();
-        // Frosted, like the shelf and the clock cards (Settings → Appearance → Glass)
-        // (or, without the Liquid Glass shader, the same light transparent glass as theirs)
-        if ((!Prefs.glass().equals("clear") && skyOn()) || !scene.hasLiquid() || liteOn()) {
+        // Without the Liquid Glass shader, the same light transparent glass as the shelf's and the clock cards'
+        if (!scene.hasLiquid() || liteOn()) {
             tmp.set(r);
             tmp.offset(0, drop);
             shadow.setColor(Ui.alpha(shadowColor, 1 - dk * 0.5f));
             shadows.draw(c, tmp, radius, SHADOW_BLUR * k, shadow);
-            if (frostedGlass(c, r, radius) || clearGlass(c, r, radius)) return;
+            if (clearGlass(c, r, radius)) return;
         }
         if (dk < 0.999f) {
             tmp.set(r);
@@ -2021,24 +2209,62 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (dk > 0.001f) scene.glass(c, r, radius, SMOKE, 0.4f, 0, 0, 0.02f, 1, dk);
     }
 
+    /** A flat panel: the scene's color at 60%, the least that keeps the text readable over every scene. No shadow: it would show through. */
+    private void flatPanel(Canvas c, RectF r, float radius, float alpha) {
+        fill.setShader(null);
+        fill.setColor(Ui.alpha(flatColor(), 0.6f * alpha));
+        c.drawRoundRect(r, radius, radius, fill);
+    }
+
     private void drawerCard(Canvas c, RectF r) {
+        if (flatOn()) {
+            flatPanel(c, r, 30 * k, 1);
+            return;
+        }
         drawerGlass(c, r, 30 * k, 0.72f, 0x1A000000, 10 * k);
     }
 
     private void drawDrawer(Canvas c) {
         if (drawerItems.isEmpty()) return;
-        rowTitle.setColor(tone(L_DIM, 0xB3FFFFFF));
-        cardTitle.setColor(tone(L_DIM, 0xB3FFFFFF));
+        group = G_DRAWER;
+        try {
+            drawDrawerParts(c);
+        } finally {
+            group = G_NONE;
+        }
+    }
+
+    /** The drawer's quieter text: on clear glass the greys get lost over the scene, so only its size sets it apart. */
+    private int drawerDim(int onLight, int onDark) {
+        return toneOn() ? tone(0xF215263C, 0xFFFFFFFF) : tone(onLight, onDark);
+    }
+
+    private void drawRowTitle(Canvas c, String title, float left, float base) {
+        if (flatOn()) {   // on a strip of its own, as the rates are
+            float mid = base - Ui.cap(rowTitle) / 2;
+            tmp.set(left, mid - 21 * k, left + rowTitle.measureText(title) + 40 * k, mid + 21 * k);
+            flatPanel(c, tmp, tmp.height() / 2, 1);
+            left += 16 * k;
+        }
+        c.drawText(title, left + 4 * k, base, rowTitle);
+    }
+
+    private void drawDrawerParts(Canvas c) {
+        rowTitle.setColor(toneOn() ? tone(0xFF15263C, WHITE) : tone(L_DIM, 0xB3FFFFFF));
+        // The row titles have no glass behind them: white ones get a soft shadow instead
+        if (clearOn() && drawerDark() > 0.5f) rowTitle.setShadowLayer(8 * k, 0, k, 0x99000000);
+        else rowTitle.clearShadowLayer();
+        cardTitle.setColor(drawerDim(L_DIM, 0xB3FFFFFF));
         cardText.setColor(drawerInk(0.95f));
-        cardDim.setColor(tone(L_DIM, 0xADFFFFFF));
-        cardDimRight.setColor(tone(L_FAINT, 0x99FFFFFF));
+        cardDim.setColor(drawerDim(L_DIM, 0xADFFFFFF));
+        cardDimRight.setColor(drawerDim(L_FAINT, 0x99FFFFFF));
         bigTemp.setColor(drawerInk(1));
-        hourPaint.setColor(tone(L_DIM, 0xADFFFFFF));
+        hourPaint.setColor(drawerDim(L_DIM, 0xADFFFFFF));
         hourTemp.setColor(drawerInk(0.95f));
         pricePaint.setColor(drawerInk(0.95f));
         float titleBase = ROW_TITLE * k;
-        if (drawerInputs > 0) c.drawText(Ui.tr("Entradas", "Inputs"), drawerRects[0].left + 4 * k, titleBase, rowTitle);
-        if (drawerInputs < drawerItems.size()) c.drawText(Ui.tr("Atalhos", "Shortcuts"), drawerRects[drawerInputs].left + 4 * k, titleBase, rowTitle);
+        if (drawerInputs > 0) drawRowTitle(c, Ui.tr("Entradas", "Inputs"), drawerRects[0].left, titleBase);
+        if (drawerInputs < drawerItems.size()) drawRowTitle(c, Ui.tr("Atalhos", "Shortcuts"), drawerRects[drawerInputs].left, titleBase);
         int top = -1;
         for (int i = 0; i < drawerItems.size(); i++) if (drawerFocus[i].value > 0.02f && (top < 0 || drawerFocus[i].value > drawerFocus[top].value)) top = i;
         for (int i = 0; i < drawerItems.size(); i++) if (i != top) drawDrawerTile(c, i);
@@ -2104,14 +2330,19 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             shadow.setColor(Ui.alpha(0xFF000000, 0.45f * f));
             shadows.draw(c, tmp, r, SHADOW_BLUR * k, shadow);
         }
-        if (f < 0.99f) drawerGlass(c, cell, r, 0.7f, 0x14000000, 6 * k);
+        if (f < 0.99f && flatOn()) {
+            flatPanel(c, cell, r, 1);
+        } else if (f < 0.99f) {
+            drawerGlass(c, cell, r, 0.7f, 0x14000000, 6 * k);
+        }
         if (f > 0.01f) {
             fill.setShader(null);
             fill.setColor(Ui.alpha(WHITE, f));
             c.drawRoundRect(cell, r, r, fill);
         }
         boolean off = it.kind == HomeApps.INPUT && !it.connected;
-        int ink = blend(tone(off ? 0xFF8E8E93 : L_INK, off ? 0x6BFFFFFF : 0xF2FFFFFF), INK, f);
+        int faint = toneOn() ? tone(0x9915263C, 0x99FFFFFF) : tone(0xFF8E8E93, 0x6BFFFFFF);
+        int ink = blend(off ? faint : tone(L_INK, 0xF2FFFFFF), INK, f);
         Symbols.draw(getContext(), c, it.symbol, cx, cell.top + cell.height() * 0.4f, 34 * k * s, ink);
         drawerLabel.setColor(ink);
         drawerLabel.setTextSize(23 * k * s);
@@ -2212,7 +2443,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private float sunItem(Canvas c, String symbol, String label, float x, float base) {
         float size = 22 * k, sw = Symbols.width(getContext(), symbol, size);
-        Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(cardDim), size, tone(L_DIM, 0xB3FFFFFF));
+        Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(cardDim), size, cardDim.getColor());
         c.drawText(label, x + sw + 10 * k, base, cardDim);
         return x + sw + 10 * k + cardDim.measureText(label);
     }
@@ -2230,7 +2461,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      */
     private String drawerCardsKey() {
         return data.weatherAt + "|" + data.pricesAt + "|" + Prefs.version + "|" + Ui.language + "|"
-                + Float.floatToIntBits(dark()) + "|" + System.currentTimeMillis() / 60_000;
+                + Float.floatToIntBits(dark()) + "|" + toneOn() + "|" + (flatOn() ? flatColor() : 0) + "|" + System.currentTimeMillis() / 60_000;
     }
 
     /**
@@ -3346,7 +3577,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (lastLook.on() && !(inkOn() && lastLook.fits(Prefs.art(), inkSky.glassColor(skyCode(), inkHour())))) lastLook.drop();
     }
 
-    /** The live scene over the whole screen: at skyScale, through its layer (straight on the canvas for the frosted glass). */
+    /** The live scene over the whole screen: at skyScale, through its layer (straight on the canvas for GlassTone). */
     private void drawLive(Canvas c, long up) {
         if (skyScale == 1) {
             inkSky.draw(c, skyCode(), inkHour(), up, skyParallax, Prefs.wallpaperMotion());
@@ -3401,7 +3632,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             float veil = skyVeilOff ? 0 : skyVeil();
             if (veil > 0.002f) {
                 fill.setShader(null);
-                fill.setColor(Ui.alpha(blend(0xFFFFFFFF, 0xFF000000, night), veil));
+                fill.setColor(Ui.alpha(blend(0xFFFFFFFF, 0xFF000000, drawerDark()), veil));
                 c.drawRect(screen, fill);
             }
             return;
@@ -3448,7 +3679,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (!picksOn()) {
             // Top left, level with the corner buttons, at the text size from Settings → Appearance (it scales from
             // that corner): the sky stays open above the shelf.
+            group = G_CLOCK;
             drawClockCards(c);
+            group = G_NONE;
             return;   // the rates are drawn with the shelf (drawPlatter): this layer ends above it
         }
         drawForYou(c);
@@ -3688,95 +3921,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
     }
 
-    /** The frosted sky behind the cards, made again if it is older than 30 s or the glass changed. False: not available. */
-    private boolean frost(String glass) {
-        if (frostFailed || !skyOn() || w == 0) return false;   // photo backgrounds live on the GPU: no frost from them   // photo backgrounds live on the GPU: no frost from them
-        long up = SystemClock.uptimeMillis();
-        if (glass.equals(frostFor) && frostArt == Prefs.art() && frostAt >= 0 && up - frostAt < 30_000 && frostImage != null && !frostStale) return true;
-        // The scene's images are loading: the glass keeps what it had, as the still behind it does
-        if (lastLook.on() && inkSky.arrived == 0 && frostAt >= 0 && glass.equals(frostFor) && frostArt == Prefs.art()) return true;
-        frostStale = false;
-        try {
-            // Lighter than the settings drawer, so the raindrops still show as soft blobs: the sky at a quarter size
-            // (480 × 270 at 1080p, drawn straight at that size), two box passes of radius 2, more color
-            int fw = Math.max(1, w / FROST_DIV), fh = Math.max(1, h / FROST_DIV);
-            if (frostImage == null || frostImage.getWidth() != fw || frostImage.getHeight() != fh) {
-                frostSmall = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888);
-                frostCanvas = new Canvas(frostSmall);
-                frostImage = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888);
-                frostShader = new BitmapShader(frostImage, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            }
-            frostCanvas.save();
-            frostCanvas.scale(frostSmall.getWidth() / (float) w, frostSmall.getHeight() / (float) h);
-            skyVeilOff = true;
-            inkSky.whole = true;   // not halfway through the art's fade in
-            drawLightSky(frostCanvas);
-            inkSky.whole = false;
-            skyVeilOff = false;
-            frostCanvas.restore();
-            int[] px = Backdrop.reduce(frostSmall, fw, fh, 2, 2);
-            SettingsActivity.saturate(px);
-            frostImage.setPixels(px, 0, fw, 0, 0, fw, fh);
-            frostPaint.setShader(frostShader);
-            if (frostAt < 0) AppLog.w("frost: " + glass + " " + fw + "x" + fh);
-            frostAt = up;
-            frostFor = glass;
-            frostArt = Prefs.art();
-            return true;
-        } catch (RuntimeException e) {
-            AppLog.w("frost: " + e);
-            frostFailed = true;
-            return false;
-        }
-    }
-
-    /**
-     * The settings drawer's frosted glass on `r`: the sky blurred, the drawer's tint (black at night, grey by day), its
-     * sheen along the top and its rim. False when the glass is set to Transparent (or there is no sky to frost).
-     */
-    private boolean frostedGlass(Canvas c, RectF r, float radius) {
-        // The Movie wallpaper is always transparent: frosting the artwork again after every card change costs more
-        // than this glass is worth on a small TV
-        String glass = picksOn() ? "clear" : Prefs.glass();
-        if (glass.equals("clear") || !frost(glass)) {
-            if (glass.equals("clear")) frostAt = -1;   // nothing to refresh
-            return false;
-        }
-        frostMatrix.setScale(w / (float) frostImage.getWidth(), h / (float) frostImage.getHeight());
-        frostMatrix.postTranslate(0, -frostShift);
-        frostShader.setLocalMatrix(frostMatrix);
-        c.drawRoundRect(r, radius, radius, frostPaint);
-        // The drawer's veil over the sky, as it is right now (the frost is made without it), so the glass matches the
-        // sky around it at every step of the drawer's slide
-        float veil = skyVeil();
-        if (veil > 0.002f) {
-            frostVeil.setColor(Ui.alpha(blend(0xFFFFFFFF, 0xFF000000, night), veil));
-            c.drawRoundRect(r, radius, radius, frostVeil);
-        }
-        // A light tint, so the sky and its drops show through: a little white by day, a little black at night
-        frostVeil.setColor(tone(Ui.alpha(0xFFFFFFFF, 0.24f), Ui.alpha(0xFF0B0B0D, 0.34f)));
-        c.drawRoundRect(r, radius, radius, frostVeil);
-        // The sheen: light along the top edge, fading out smoothly over the top half (one gradient, moved to the card)
-        if (sheenShader == null) {
-            sheenShader = new LinearGradient(0, 0, 0, 1, 0xFFFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
-            frostSheen.setShader(sheenShader);
-        }
-        lightFrom(r, sheenMatrix, 0.5f, 120 * k);
-        sheenShader.setLocalMatrix(sheenMatrix);
-        frostSheen.setAlpha(Math.round(255 * tone(0.16f, 0.12f)));
-        c.drawRoundRect(r, radius, radius, frostSheen);
-        lightGlow(c, r, radius);
-        glassRim(c, r, radius);
-        return true;
-    }
-
     /**
      * Transparent glass where the real Liquid Glass shader can't run (Android 12 and older): a light tint (a little black
-     * at night, white by day) instead of the half-dark fill, the sheen and the rim. False where the shader runs.
+     * at night, white by day: clearTint) instead of the half-dark fill, the sheen and the rim. False where the shader runs.
      */
     private boolean clearGlass(Canvas c, RectF r, float radius) {
         if (scene.hasLiquid() && !liteOn()) return false;   // Lite never runs the shader
-        frostVeil.setColor(tone(Ui.alpha(0xFFFFFFFF, 0.42f), Ui.alpha(0xFF0B0B0D, 0.24f)));
+        frostVeil.setColor(clearTint(r));
         c.drawRoundRect(r, radius, radius, frostVeil);
         if (sheenShader == null) {
             sheenShader = new LinearGradient(0, 0, 0, 1, 0xFFFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
@@ -3784,7 +3935,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         lightFrom(r, sheenMatrix, 0.5f, 120 * k);
         sheenShader.setLocalMatrix(sheenMatrix);
-        frostSheen.setAlpha(Math.round(255 * tone(0.16f, 0.12f)));
+        // The shelf's edge does the work: little sheen, so the scene stays clean behind the apps
+        frostSheen.setAlpha(Math.round(255 * tone(0.16f, 0.12f) * (group == G_SHELF && clearOn() ? 0.4f : 1)));
         c.drawRoundRect(r, radius, radius, frostSheen);
         lightGlow(c, r, radius);
         glassRim(c, r, radius);
@@ -3856,14 +4008,18 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         c.drawRoundRect(r, radius, radius, frostRim);
     }
 
-    /** One card: its soft shadow, then the glass (the shelf's, or frosted: Settings → Appearance → Clock glass). */
+    /** One card: its soft shadow, then the glass (the shelf's), or a flat panel. */
     private void glassCard(Canvas c, RectF r, float radius) {
+        if (flatOn()) {
+            flatPanel(c, r, radius, 1);
+            return;
+        }
         float u = cU;
         tmp.set(r);
         tmp.offset(0, 14 * u);
         shadow.setColor(tone(0x1A000000, 0x47000000));
         shadows.draw(c, tmp, radius, SHADOW_BLUR * k, shadow);
-        if (frostedGlass(c, r, radius) || clearGlass(c, r, radius)) return;
+        if (clearGlass(c, r, radius)) return;
         scene.liquid(c, r, radius, tone(0xFFFFFFFF, SMOKE), tone(0.42f, 0.12f), tone(0.03f, 0.08f),
                 tone(24, 28) * u, tone(18, 22) * u, tone(0.65f, 0.95f), 1);
     }
@@ -4230,7 +4386,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
     }
 
-    /** For You's glass (the pill, the capsule): the shelf's frosted or clear glass, smoked. */
+    /** For You's glass (the pill, the capsule): the shelf's clear glass, smoked. */
     private void fyGlass(Canvas c, RectF r, float radius) {
         tmp.set(r);
         tmp.offset(0, 14 * k);
@@ -4241,7 +4397,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** The glass alone (the corner buttons draw their own shadow). */
     private void fyGlassFill(Canvas c, RectF r, float radius) {
-        if (frostedGlass(c, r, radius) || clearGlass(c, r, radius)) return;
+        if (clearGlass(c, r, radius)) return;
         scene.liquid(c, r, radius, SMOKE, 0.12f, 0.08f, 28 * k, 22 * k, 0.95f, 1);
     }
 
@@ -4555,6 +4711,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * white with a dark icon (the tvOS focus) and its name appears below it.
      */
     private void drawLightButtons(Canvas c) {
+        group = G_BUTTONS;
         applyTone();
         if (picksOn()) drawTopRight(c);
         for (int i = 0; i < Math.min(4, lightButtons.size()); i++) {
@@ -4563,9 +4720,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             cell.set(r.centerX() - rad, r.centerY() - rad, r.centerX() + rad, r.centerY() + rad);
             tmp.set(cell);
             tmp.offset(0, (6 + 8 * f) * k);
-            shadow.setColor(Ui.alpha(0xFF000000, tone(0.1f, 0.3f) + tone(0.14f, 0.2f) * f));
+            shadow.setColor(Ui.alpha(0xFF000000, (flatOn() ? 0 : tone(0.1f, 0.3f)) + tone(0.14f, 0.2f) * f));
             shadows.draw(c, tmp, rad, SHADOW_BLUR * k, shadow);
             if (picksOn() || liteOn()) fyGlassFill(c, cell, rad);   // the same glass as the categories and the clock capsule
+            else if (flatOn()) flatPanel(c, cell, rad, 1 - f);
+            else if (clearOn()) clearGlass(c, cell, rad);
             else scene.liquid(c, cell, rad, tone(0xFFFFFFFF, SMOKE), tone(0.55f, 0.5f), tone(0.02f, 0.01f), 12 * k, 8 * k,
                     tone(0.6f, 0.45f), 1 - f);
             if (f > 0.01f) {
@@ -4584,6 +4743,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 c.drawText(label, x, r.bottom + (40 + 4 * f) * k, lTip);
             }
         }
+        group = G_NONE;
     }
 
     private boolean moveLight(int dx, int dy) {

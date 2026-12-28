@@ -150,11 +150,20 @@ final class Prefs {
 
     /** "auto" (dark from sunset to sunrise), "light" or "dark". */
     static String theme() {
+        if (!themeOffered()) return "auto";
         String v = look("theme", "auto");
         return v.equals("light") || v.equals("dark") ? v : "auto";
     }
 
     static void setTheme(String v) { put("theme", v); }
+
+    /**
+     * Light or dark is a choice, except over a live scene, where the text follows the scene by itself (GlassTone): always in
+     * on flat panels, with transparent glass on Android 12 and older. What was picked stays saved.
+     */
+    static boolean themeOffered() {
+        return !liveScene() || android.os.Build.VERSION.SDK_INT >= 33 && glass().equals("clear");
+    }
 
     /** The size of the clock, date, weather and prices on the clock layout: "small", "medium" or "large". */
     static String textSize() {
@@ -164,9 +173,9 @@ final class Prefs {
 
     static void setTextSize(String v) { put("text_size", v); }
 
-    /** The glass of the clock cards and the shelf: "frosted" (the settings drawer's) or "clear" (transparent). */
+    /** What the clock, the shelf and the drawer sit on: "flat" (one see-through color) or "clear" (transparent glass). */
     static String glass() {
-        return look("glass", "frosted").equals("clear") ? "clear" : "frosted";
+        return look("glass", "flat").equals("clear") ? "clear" : "flat";   // "frosted" is what "flat" replaced
     }
 
     static void setGlass(String v) { put("glass", v); }
@@ -330,6 +339,10 @@ final class Prefs {
     /** The exchange rates' currencies ("USD,AUD"; empty: crypto instead), typed on the TV; config rates until then. */
     static String rates() { return (app == null ? Config.RATES : sp().getString("rates", Config.RATES)).trim(); }
     static void setRates(String v) { put("rates", v.trim()); HomeData.loadRates(); }
+
+    /** Where the weather's conditions come from: BMKG (when the build has its area) or Open-Meteo. */
+    static boolean bmkg() { return Bmkg.offered() && (app == null || sp().getBoolean("bmkg", true)); }
+    static void setBmkg(boolean on) { put("bmkg", on); }
 
     static boolean prayerTimes() { return app == null ? Config.PRAYER_TIMES : sp().getBoolean("prayer_times", Config.PRAYER_TIMES); }
     static void setPrayerTimes(boolean on) { put("prayer_times", on); }

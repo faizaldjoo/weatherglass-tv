@@ -106,7 +106,7 @@ final class InkSky {
     private final Terraces terraces = new Terraces();
     private final Forest forest = new Forest();
     private final Voyage voyage = new Voyage();
-    private final Rain rain = new Rain();
+    final Rain rain = new Rain();
     private int scene;          // what the last frame drew: Prefs.INK, TERRACES, FOREST or VOYAGE
     private boolean wet;        // the rain's images are loaded
     boolean whole;              // draw the scene complete, without its fade in
@@ -341,12 +341,15 @@ final class InkSky {
         return Math.min(1, look.sunA);
     }
 
+    /** The time the scene is drawn at, in seconds: what stands in the rain keeps to it. */
+    static float seconds(long ms) { return (ms % 3_600_000L) / 1000f; }
+
     void draw(Canvas c, int code, float hour, long ms, float parallax, boolean motion) {
         if (w == 0) return;
         // Drizzle: the cloudy sky, with a fine rain and a sprinkle of small drops on the glass
         boolean drizzle = code >= 51 && code <= 57;
         int kind = drizzle ? CLOUDY : WeatherSky.kind(code);
-        float t = motion ? (ms % 3_600_000L) / 1000f : 0;
+        float t = motion ? seconds(ms) : 0;
         int picked = Prefs.art();
         if (scene != picked) {
             scene = picked;

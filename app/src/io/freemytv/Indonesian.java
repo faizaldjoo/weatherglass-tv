@@ -251,6 +251,8 @@ final class Indonesian {
             case "Weather sky": return "Langit cuaca";
             case "Weather widget": return "Widget cuaca";
             case "Weather": return "Cuaca";
+            case "Weather source": return "Sumber cuaca";
+            case "Weather: ": return "Cuaca: ";
             case "Weatherglass TV's home screen crashed 3 times in a row; I switched back to the original one.": return "Layar utama Weatherglass TV berhenti 3 kali berturut-turut, jadi TV kembali ke layar utama bawaan.";
             case "Weatherglass TV's home screen ran into a problem.\nGoing back to the TV's original home screen…": return "Layar utama Weatherglass TV bermasalah.\nKembali ke layar utama bawaan TV…";
             case "Widgets": return "Widget";
@@ -280,8 +282,9 @@ final class Indonesian {
             case "Your name": return "Nama Anda";
             case "Clock widget": return "Ukuran jam";
             case "Glass": return "Kaca";
+            case "Panels": return "Panel";
+            case "Flat": return "Polos";
             case "Transparent": return "Bening";
-            case "Frosted": return "Buram";
             case "CCTV camera": return "Kamera CCTV";
             case "Camera address": return "Alamat kamera";
             case "None": return "Tidak ada";

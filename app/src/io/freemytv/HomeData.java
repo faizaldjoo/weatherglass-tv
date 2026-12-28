@@ -28,7 +28,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Optional crypto prices (Binance, every 5 min) and weather/sunrise/sunset (Open-Meteo, every 30 min), cached
+ * Optional crypto prices (Binance, every 5 min) and weather/sunrise/sunset (Open-Meteo, every 30 min; the
+ * conditions from BMKG where bmkg_area is set), cached
  * so the screen opens with numbers. Only fetched while the home screen or the screensaver is visible (the screen asks).
  * Neither source needs a key. Location and currency come from config.properties.
  */
@@ -120,7 +121,7 @@ final class HomeData {
     }
 
     private static String weatherPlace() {
-        return Prefs.latitude() + "," + Prefs.longitude();
+        return Prefs.latitude() + "," + Prefs.longitude() + (Bmkg.area().isEmpty() ? "" : "|" + Bmkg.area());
     }
 
     private static String weatherUrl() {
@@ -246,7 +247,7 @@ final class HomeData {
             String w = cache.getString("weather", null);
             // The cached forecast is for the city it was fetched for; another city means fetch again.
             if (w != null && weatherPlace().equals(cache.getString("weatherPlace", ""))) {
-                weather = parseWeather(w);
+                weather = parseWeather(w, cache.getString("bmkg", ""));
                 weatherAt = cache.getLong("weatherAt", 0);
             }
         } catch (Exception ignored) {}
@@ -291,17 +292,20 @@ final class HomeData {
         if (!fetchingWeather && (now - weatherAt > WEATHER_EVERY || now < weatherAt) && !failedRecently(weatherFailedAt, now)) {
             fetchingWeather = true;
             io.execute(() -> {
+                String place = weatherPlace();
                 try {
-                    String body = get(weatherUrl());
-                    weather = parseWeather(body);
+                    String body = get(weatherUrl()), bmkg = getBmkg();
+                    if (!place.equals(weatherPlace())) return;   // the city or the source changed meanwhile: fetched again below
+                    weather = parseWeather(body, bmkg);
                     weatherAt = System.currentTimeMillis();
-                    cache.edit().putString("weather", body).putLong("weatherAt", weatherAt).putString("weatherPlace", weatherPlace()).apply();
+                    cache.edit().putString("weather", body).putString("bmkg", bmkg).putLong("weatherAt", weatherAt).putString("weatherPlace", place).apply();
                     notifyListeners();
                 } catch (Exception e) {
                     weatherFailedAt = System.currentTimeMillis();
                     AppLog.w("weather: " + e.getMessage());
                 } finally {
                     fetchingWeather = false;
+                    if (!place.equals(weatherPlace())) main.post(this::refreshIfStale);
                 }
             });
         }
@@ -370,6 +374,34 @@ final class HomeData {
             prices[k] = last;
             changes[k] = before > 0 ? (last - before) / before * 100 : Double.NaN;
         }
+    }
+
+    /** BMKG's forecast, or "" without an area or an answer: then Open-Meteo's conditions show. */
+    private static String getBmkg() {
+        if (Bmkg.area().isEmpty()) return "";
+        try {
+            return get(Bmkg.url());
+        } catch (Exception e) {
+            AppLog.w("BMKG: " + e.getMessage());
+            return "";
+        }
+    }
+
+    private static Weather parseWeather(String body, String bmkgBody) throws Exception {
+        Weather w = parseWeather(body);
+        if (bmkgBody.isEmpty()) return w;
+        try {
+            Bmkg bmkg = new Bmkg(bmkgBody, Double.parseDouble(Prefs.latitude()), Double.parseDouble(Prefs.longitude()));
+            int code = bmkg.code(System.currentTimeMillis());
+            if (code >= 0) w.code = code;
+            for (int i = 0; i < w.hours.size(); i++) {
+                code = bmkg.code(w.hours.get(i));
+                if (code >= 0) w.hourCode.set(i, code);
+            }
+        } catch (Exception e) {
+            AppLog.w("BMKG: " + e.getMessage());
+        }
+        return w;
     }
 
     private static Weather parseWeather(String body) throws Exception {
