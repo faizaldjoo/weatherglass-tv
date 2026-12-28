@@ -449,7 +449,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         // once a minute (onDraw redraws on the minute), and 30 frames a second only while the hand waves.
         long every = 45_000_000L;
         if (liteMode()) every = 60_000_000_000L;
-        if (inkMode()) every = InkSky.frameMs(WeatherSky.kind(inkCode())) * 1_000_000L;
+        if (inkMode()) every = (ink.arrived > 0 && ink.arrived < 1 ? 33 : InkSky.frameMs(WeatherSky.kind(inkCode()))) * 1_000_000L;
         // While the hand waves (ink layout), 30 frames a second
         if ((inkMode() || liteMode()) && waveAt >= 0) {
             long since = SystemClock.uptimeMillis() - waveAt;
@@ -490,7 +490,13 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
             return;
         }
         if (inkMode()) {
+            ink.whole = ink.arrived < 1;
             drawInk(canvas, now, up);
+            if (ink.arrived < 1 && (ink.arrived > 0 || up - startedAt < 8000)) {   // out of black once its images are here, not from a bare sky
+                black.setAlpha(Math.round(255 * (1 - ink.arrived)));
+                canvas.drawRect(0, 0, w, h, black);
+                black.setAlpha(255);
+            }
             return;
         }
         if (running) advance(up);

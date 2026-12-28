@@ -84,6 +84,8 @@ final class Voyage {
         return art.prepare(assets, k, parallax, motion, done);
     }
 
+    boolean loaded() { return art.loaded(); }
+
     /** Where the sea hides the sky behind it from (px on screen). */
     float skyEnd(float k) { return art.solidFrom(SEA_, AT[SEA_][1] * k + 1); }
 

@@ -166,7 +166,7 @@ final class Terraces {
     }
 
     /** 0 to 1 while the art fades in after loading. */
-    private float shown(boolean motion) {
+    float shown(boolean motion) {
         return motion ? Math.min(1, (SystemClock.uptimeMillis() - shownAt) / 600f) : 1;
     }
 

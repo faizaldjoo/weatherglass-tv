@@ -111,6 +111,8 @@ final class Layers {
         else if (done != null) done.run();
     }
 
+    boolean loaded() { return on != null; }
+
     /** How far down image `i`, drawn with its corner at `y`, is still see-through somewhere (px on screen). */
     float solidFrom(int i, float y) { return y + (on[i].solidFrom + 1) * stretch(i); }
 

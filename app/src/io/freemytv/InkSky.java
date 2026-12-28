@@ -110,6 +110,7 @@ final class InkSky {
     private int scene;          // what the last frame drew: Prefs.INK, TERRACES, FOREST or VOYAGE
     private boolean wet;        // the rain's images are loaded
     boolean whole;              // draw the scene complete, without its fade in
+    float arrived;              // how much of its art the last frame had: 0 while it loads, then up to 1 as it fades in
     Runnable onArt;             // their images have loaded (called on their thread): draw again
 
     InkSky(WeatherSky helper) {
@@ -144,6 +145,7 @@ final class InkSky {
 
     /** Frees the scenes' images (the home screen going away, e.g. for the screensaver); drawn again when needed. */
     void release() {
+        arrived = 0;
         peaks.release();
         terraces.release();
         forest.release();
@@ -329,6 +331,11 @@ final class InkSky {
         return true;
     }
 
+    private void arrive(boolean ready, float shown) { arrived = ready ? Math.max(0.01f, shown) : 0; }
+
+    /** Whether the images of the scenery picked now are loaded. */
+    boolean ready() { return arrived > 0 && scene == Prefs.art(); }
+
     /** How strong the sun or the moon is (0 to 1), for the light it throws on the glass. */
     float lightStrength() {
         return Math.min(1, look.sunA);
@@ -361,6 +368,7 @@ final class InkSky {
         look(kind, hour, look);
         drawSky(c, kind, hour, t, -parallax * FAR * k, 0.62f);
         float shown = peaks.prepare(Prefs.assets(), k, parallax, motion, onArt);
+        arrive(peaks.loaded(), shown);
         if (whole && shown > 0) shown = 1;
         if (shown > 0) {
             int saved = shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * shown)) : -1;
@@ -403,7 +411,9 @@ final class InkSky {
     private void drawTerraces(Canvas c, int kind, boolean drizzle, float hour, float t, float parallax, boolean motion) {
         terracesLook(kind, hour, look);
         drawSky(c, kind, hour, t, -parallax * 14 * k, 0.52f);
-        if (terraces.load(Prefs.assets(), k, onArt)) {
+        boolean ready = terraces.load(Prefs.assets(), k, onArt);
+        arrive(ready, terraces.shown(motion));
+        if (ready) {
             terraces.tint(shaderKey, look.sky0, look.sky1, look.far, look.near, look.mist);
             terraces.drawClouds(c, kind, look.clouds, t, parallax, w, k, motion && !whole);
             if (kind == STORM) helper.drawLightning(c, t, -parallax * 24 * k);
@@ -417,7 +427,9 @@ final class InkSky {
         forestLook(kind, hour, look);
         float clear = Forest.clearness(kind, hour), sway = -parallax * 6 * k;
         drawSky(c, kind, hour, t, sway, 0.39f - 0.18f * clear);
-        if (forest.prepare(Prefs.assets(), k, clear >= 0.5f, parallax, motion, onArt)) {
+        boolean ready = forest.prepare(Prefs.assets(), k, clear >= 0.5f, parallax, motion, onArt);
+        arrive(ready, ready ? forest.pass(false) : 0);
+        if (ready) {
             forest.tint(shaderKey, look.sky1, look.far, look.mist);
             if (kind == STORM) helper.drawLightning(c, t, -parallax * 12 * k);
             float shown = forest.pass(false);
@@ -435,6 +447,7 @@ final class InkSky {
         voyageLook(kind, hour, look);
         float sway = -parallax * 10 * k;
         float shown = voyage.prepare(Prefs.assets(), k, parallax, motion, onArt);
+        arrive(voyage.loaded(), shown);
         if (whole && shown > 0) shown = 1;
         // Behind the sea nobody sees the sky: painting it there was a third of a screen for nothing
         skyEnd = shown == 1 ? Math.min(h, voyage.skyEnd(k)) : h;

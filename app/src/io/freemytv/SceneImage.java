@@ -21,6 +21,7 @@ final class SceneImage {
     /** The first row from which the image is solid all the way down, but for SIDE px at its sides and foot, which must be off screen (height: none). */
     final int solidFrom;
     private static final int CELL = 32, SIDE = 8;
+    static boolean toGpu;         // what is drawn now is being recorded for the GPU, whatever its canvas says (LastLook)
     private Bitmap screen, small;   // small: null while `screen` can be drawn anywhere
     // The parts that hold something, as rectangles of two triangles each: corners in the image's px, and on screen
     private float[] parts, at;
@@ -142,7 +143,7 @@ final class SceneImage {
             c.drawBitmap(screen, trim, inner, paint);
             return;
         }
-        if (shader == null || !c.isHardwareAccelerated()) {
+        if (shader == null || !gpu(c)) {
             c.drawBitmap(on(c), null, dst, paint);
             return;
         }
@@ -159,8 +160,10 @@ final class SceneImage {
 
     /** The bitmap to draw on `c`, at this image's width and height: the small one off screen. */
     Bitmap on(Canvas c) {
-        return small == null || c.isHardwareAccelerated() ? screen : small;
+        return small == null || gpu(c) ? screen : small;
     }
+
+    private static boolean gpu(Canvas c) { return toGpu || c.isHardwareAccelerated(); }
 
     void recycle() {
         screen.recycle();

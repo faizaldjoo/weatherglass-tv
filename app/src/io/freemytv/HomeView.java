@@ -113,6 +113,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private float skyScale = 1;
     private final Recording skyLayer = Recording.create("sky");
     private boolean skyLayerOn, skyReuse;   // its layer holds a frame; only the veil over it changes: that frame does
+    private final LastLook lastLook = new LastLook();   // stands in for the live scene until its images are back
+    private final Runnable letGo = this::letSkyGo;
     private boolean skyOwed;                // the last step of a slide wasn't drawn yet
     private int inkGlass;   // the glass color last set for the ink wallpaper
     private float skyParallax, skyParallaxTarget;
@@ -563,6 +565,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** Another look from Settings > Theme, while the drawer is still open: everything that depends on it, in place. */
     void restyle() {
         if (!running || w == 0) return;
+        checkLastLook();
         if (!inkOn()) inkSky.release();   // the scene's images: Movie and Lite don't need them
         clockMinute = -1;
         updateClock();
@@ -604,8 +607,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             return;
         }
         running = true;
+        handler.removeCallbacks(letGo);
         checkNight(false);
         resumedAt = SystemClock.uptimeMillis();
+        checkLastLook();
         lastNanos = 0;
         lastStep = 0;
         data.addListener(this);
@@ -641,9 +646,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         handler.removeCallbacks(holdStart);
         okHeld = holdArmed = false;
         Choreographer.getInstance().removeFrameCallback(this);
-        inkSky.release();   // the mountains' memory (the screensaver draws its own)
-        skyLayer.release();
-        skyLayerOn = false;
+        handler.removeCallbacks(letGo);
+        handler.postDelayed(letGo, 400);   // not while the next screen is opening
         handler.removeCallbacks(tick);
         handler.removeCallbacks(reloadSoon);
         handler.removeCallbacks(deckNext);
@@ -652,8 +656,30 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (tvInputs != null) tvInputs.unregisterCallback(inputCallback);
     }
 
+    /** Away: the scene's images leave the memory (the screensaver loads its own), and a still of it stays for the way back. */
+    private void letSkyGo() {
+        if (running) return;
+        if (!inkOn()) lastLook.drop();
+        else if (inkSky.ready()) {
+            lastLook.take(inkSky, Math.round(w * skyScale), Math.round(h * skyScale), skyCode(), inkHour(), SystemClock.uptimeMillis(),
+                    skyParallax, Prefs.wallpaperMotion());
+        }
+        inkSky.release();
+        skyLayer.release();
+        skyLayerOn = false;
+    }
+
+    /** The TV is short of memory while we're away. */
+    void trim() {
+        if (!running) lastLook.drop();
+    }
+
     void destroy() {
         pause();
+        handler.removeCallbacks(letGo);
+        inkSky.release();
+        skyLayer.release();
+        lastLook.drop();
         click.release();
     }
 
@@ -963,8 +989,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             }
             // The sky's own motion, at 20 frames a second (enough for clouds and rain, light on older TVs); not
             // under the All Apps sheet.
-            boolean animating = Prefs.wallpaperMotion() && (stillAt == 0 || up < stillAt) && sheet.value < 0.5f;
-            long frame = inkOn() ? InkSky.frameMs(WeatherSky.kind(skyCode())) : 50;
+            boolean animating = Prefs.wallpaperMotion() && (stillAt == 0 || up < stillAt) && sheet.value < 0.5f || lastLook.on();
+            long frame = lastLook.on() ? 33 : inkOn() ? InkSky.frameMs(WeatherSky.kind(skyCode())) : 50;
             skyReuse = true;
             if (sliding && (skyScale == 1 || up - skyDrawnAt >= 28) || skyOwed && !sliding || animating && up - skyDrawnAt >= frame) {
                 sky.invalidate();
@@ -3304,8 +3330,24 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * Background: the first card's photo, heavily blurred and almost white; without it, a light gradient. At night, the
      * same photo almost black (or a dark gradient), drawn on top during the transition.
      */
-    /** The live scene over the whole screen: at skyScale, through its layer (straight on the canvas for the frosted glass). */
+    /** The live scene; on the way back, under a still of it that fades out once its images have loaded. */
     private void drawScene(Canvas c, long up) {
+        boolean cover = lastLook.on() && c.isHardwareAccelerated();
+        if (cover) inkSky.whole = true;   // the still fades out over it, instead of the art fading in
+        drawLive(c, up);
+        if (!cover) return;
+        inkSky.whole = false;
+        if (inkSky.arrived >= 1 || inkSky.arrived == 0 && up - resumedAt > 8000) lastLook.drop();   // it's here, or it won't come
+        else lastLook.draw(c, screen, 1 - inkSky.arrived);
+    }
+
+    /** The still of the scene is only good for the same scenery, light and weather. */
+    private void checkLastLook() {
+        if (lastLook.on() && !(inkOn() && lastLook.fits(Prefs.art(), inkSky.glassColor(skyCode(), inkHour())))) lastLook.drop();
+    }
+
+    /** The live scene over the whole screen: at skyScale, through its layer (straight on the canvas for the frosted glass). */
+    private void drawLive(Canvas c, long up) {
         if (skyScale == 1) {
             inkSky.draw(c, skyCode(), inkHour(), up, skyParallax, Prefs.wallpaperMotion());
             return;
@@ -3651,6 +3693,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (frostFailed || !skyOn() || w == 0) return false;   // photo backgrounds live on the GPU: no frost from them   // photo backgrounds live on the GPU: no frost from them
         long up = SystemClock.uptimeMillis();
         if (glass.equals(frostFor) && frostArt == Prefs.art() && frostAt >= 0 && up - frostAt < 30_000 && frostImage != null && !frostStale) return true;
+        // The scene's images are loading: the glass keeps what it had, as the still behind it does
+        if (lastLook.on() && inkSky.arrived == 0 && frostAt >= 0 && glass.equals(frostFor) && frostArt == Prefs.art()) return true;
         frostStale = false;
         try {
             // Lighter than the settings drawer, so the raindrops still show as soft blobs: the sky at a quarter size

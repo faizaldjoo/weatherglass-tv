@@ -40,6 +40,8 @@ final class Peaks {
         return art.prepare(assets, k, parallax, motion, done);
     }
 
+    boolean loaded() { return art.loaded(); }
+
     /** The colors for this moment: filters made again only when the look changes (at most once a minute). */
     void tint(long key, InkSky.Look l) {
         if (key == tintKey) return;

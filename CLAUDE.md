@@ -209,6 +209,9 @@ HDMI (Chromecast with Google TV, Google TV Streamer, onn 4K, NVIDIA Shield). Set
   `SceneImage.draw`, which leaves out the see-through parts: the GPU pays for clear pixels too.
   On Android 10 and 11 at 1080p (`HomeView.skyScale`) the live scene is drawn at 720p into a layer of its own (`drawScene`), 30 times a second
   while it slides: InkSky's px are the layer's there, not the screen's (`sceneLight` converts them).
+- Away from the home screen the scene's images leave the memory (`HomeView.letSkyGo`), and `LastLook` keeps a still of it (GPU only,
+  3.5 MB) that stands in while they load again: never let the bare sky show. It is dropped when the scenery, the light or the weather has
+  changed. The screensaver comes out of black instead (`InkSky.arrived`): on Android 11 it runs in the other process.
 - *Theme* in Settings is tried on live: `Prefs.startTrial` keeps its choices in memory (`LOOK`), the home screen stays alive behind the
   drawer (`HomeActivity.showBehind`, `restyle`), and Back asks Apply or Discard. Only Apply saves; a new Theme row goes in `LOOK` too.
 - After any change, `./build.sh` must end with `Built FreeMyTV.apk`.
